@@ -1,5 +1,14 @@
 # Changelog
 
+### 0.8.3
+
+Before anything is downloaded, installing a mod now shows what it will change and what it needs:
+
+- each setting the mod needs changed, with its value now and the one it gets - ZAX sets it on install and puts it
+  back once no installed mod needs it;
+- each part's download size, and the total for the parts chosen;
+- software the mod or a part needs that ZAX does not install, such as an audio decoder, with a link to it.
+
 ### 0.8.2
 
 Fixed "program not found" when starting the game on Windows with ZAX installed outside the game folder.
