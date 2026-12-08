@@ -1,0 +1,8 @@
+# Followed mod source. See crates/indexer/src/source.rs for the format.
+id: hqmusic
+repository: BGforgeNet/Fallout2-HQ-music
+repository-id: 246371270
+name: HQ music
+base: false
+# music_path1 is a directory the engine reads from the filesystem, so the tracks cannot be packed into a .dat.
+grants: [data/sound/music]
