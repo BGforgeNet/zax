@@ -1,6 +1,6 @@
 # Changelog
 
-### Unreleased
+### 0.8.4
 
 A part's help can now link to what the part needs: each `https` address in it opens in the browser. The screen
 before the download shows the help of each part an upgrade keeps, where it listed software needs before. The
