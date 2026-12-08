@@ -345,6 +345,51 @@ describe("a mod flow", () => {
     expect(plan).toHaveBeenCalledWith("fo2tweaks", ["head", "joey"], undefined, undefined);
   });
 
+  const flip = {
+    id: "sfall.Sound.AllowDShowSound",
+    label: "Allow DirectShow sound",
+    file: "ddraw.ini",
+    section: "Sound",
+    key: "AllowDShowSound",
+    from: "0",
+    to: "1",
+  };
+
+  test("shows what an install changes before the download, and plans only once that is confirmed", async () => {
+    const preview = vi
+      .spyOn(commands, "previewMod")
+      .mockResolvedValue({ software: [], parts: [], download: 9, settings: [flip] });
+    const plan = vi.spyOn(commands, "planMod").mockRejectedValue(new Error("the preview reaches no feed"));
+    await store.prepareMod(withParts(false, ["head", "joey"]));
+    expect(preview).toHaveBeenCalledWith("fo2tweaks", ["head", "joey"], undefined);
+    expect(store.modParts?.ask).toBe(false);
+    expect(store.modParts?.preview?.settings).toEqual([flip]);
+    expect(plan, "nothing is downloaded before the screen is confirmed").not.toHaveBeenCalled();
+
+    await store.confirmModParts();
+    expect(plan).toHaveBeenCalledWith("fo2tweaks", ["head", "joey"], undefined, undefined);
+  });
+
+  test("goes straight to the plan when the preview has nothing to tell", async () => {
+    vi.spyOn(commands, "previewMod").mockResolvedValue({ software: [], parts: [], download: 9, settings: [] });
+    const plan = vi.spyOn(commands, "planMod").mockRejectedValue(new Error("the preview reaches no feed"));
+    await store.prepareMod(offer());
+    expect(store.modParts).toBeNull();
+    expect(plan).toHaveBeenCalledWith("fo2tweaks", undefined, undefined, undefined);
+  });
+
+  test("reads the preview again for each choice of parts", async () => {
+    const preview = vi
+      .spyOn(commands, "previewMod")
+      .mockResolvedValue({ software: [], parts: [], download: 0, settings: [] });
+    await store.prepareMod(withParts(true));
+    expect(preview).toHaveBeenLastCalledWith("fo2tweaks", [], undefined);
+    preview.mockResolvedValue({ software: [], parts: [], download: 9, settings: [flip] });
+    await store.setModPart("head", true);
+    expect(preview).toHaveBeenLastCalledWith("fo2tweaks", ["head"], undefined);
+    expect(store.modParts?.preview?.settings).toEqual([flip]);
+  });
+
   /* The rule is the other side's; what is pinned here is that the dialog shows its answer. */
   test("ticks a part by the rule that keeps a pick-one group to one and a needed part with what needs it", async () => {
     await store.prepareMod(withParts(true));
@@ -873,7 +918,13 @@ describe("the mod dialogs", () => {
   });
 
   test("each dialog closes on its own dismissal, and a part ticked after its dialog closed is dropped", async () => {
-    store.modParts = { offer: { id: "x", choices: { groups: [] } }, chosen: [], version: undefined } as never;
+    store.modParts = {
+      offer: { id: "x", choices: { groups: [] } },
+      chosen: [],
+      version: undefined,
+      ask: true,
+      preview: null,
+    } as never;
     let answer: (chosen: string[]) => void = () => {};
     vi.spyOn(commands, "toggleModPart").mockImplementation(async () => new Promise((resolve) => (answer = resolve)));
     const ticking = store.setModPart("head", true);

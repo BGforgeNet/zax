@@ -80,6 +80,7 @@ describe("each wrapper, sent to the preview", () => {
     listSfallVersions: async () => commands.listSfallVersions(),
     changeSfall: async () => commands.changeSfall(null),
     readModListing: async () => commands.readModListing(false),
+    previewMod: async () => commands.previewMod("fo2tweaks", [], "14.7"),
     planMod: async () => commands.planMod("fo2tweaks", [], {}, "14.7"),
     installMod: async () =>
       commands.installMod({ modId: "fo2tweaks", fingerprint: "", choices: [], answers: {}, version: null }),

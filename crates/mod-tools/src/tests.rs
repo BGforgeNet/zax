@@ -62,6 +62,25 @@ fn parts_are_listed_with_the_ids_every_later_release_has_to_keep() {
 }
 
 #[test]
+fn each_need_is_listed_as_the_user_sees_it() {
+    let text = "spec: 1\nid: demo\nname: Demo\ngame: fallout2\nversion: 1.0\n\
+                needs.settings:\n  - { id: sfall.Sound.AllowSoundForFloats, is: [1] }\n\
+                part-groups:\n  - { id: pack, label: Pack, pick: one }\nparts:\n  - id: wav\n    \
+                group: pack\n    label: WAV\n    archive: wav.zip\n    needs.settings:\n      \
+                - { id: sfall.Sound.AllowDShowSound, is: [1] }\n    \
+                needs.software:\n      - { name: A FLAC decoder, link: \"https://example.com/flac\" }\n";
+    let lines = describe_manifest(text.as_bytes()).expect("accepted");
+    assert_eq!(
+        lines[2..],
+        [
+            "  needs sfall.Sound.AllowSoundForFloats = 1 (ZAX sets it on install)",
+            "  part wav needs sfall.Sound.AllowDShowSound = 1 (ZAX sets it on install)",
+            "  part wav needs A FLAC decoder (shown before the download, https://example.com/flac)",
+        ]
+    );
+}
+
+#[test]
 fn a_mod_that_creates_an_install_says_where_and_what_it_asks_for() {
     let text = "spec: 1\nid: fo1in2\nname: Fallout et tu\ngame: fallout2\nversion: 1.0\ntype: base\n\
                 becomes: fo1in2\narchive: Fallout1in2.zip\ncreates.directory: Fallout1in2\ninputs:\n  \

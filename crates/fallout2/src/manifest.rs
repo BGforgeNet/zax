@@ -18,6 +18,7 @@ use zax_core::catalog::{
     ChoiceOption, Gate, NumericKind, SettingDef, SettingKind, SettingTarget, Targets, ValueTest,
 };
 use zax_core::install::GameType;
+use zax_core::validate::{Validation, validate};
 
 use crate::catalog::settings;
 
@@ -127,6 +128,26 @@ pub struct ConflictRule {
     pub reason: String,
 }
 
+/// A catalog setting the mod, or one of its parts, does not work without: `{ id, is }`, a gate's
+/// shape. ZAX sets an unmet one on install, after the confirmation has named it with its value now and
+/// the one it gets.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SettingNeed {
+    pub id: String,
+    /// The values that serve, in the author's order: the first is what ZAX writes.
+    pub values: Vec<String>,
+}
+
+/// Something outside ZAX the mod, or one of its parts, does not work without - a decoder, a runtime.
+/// Shown before the download with its link; ZAX neither checks for it nor installs it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../packages/ui/src/lib/bindings/")]
+pub struct SoftwareNeed {
+    pub name: String,
+    /// Where to get it, `https` only.
+    pub link: Option<String>,
+}
+
 /// One choice inside a group.
 ///
 /// A part names its own release asset, because that is what every real case is - four zips, four
@@ -147,6 +168,16 @@ pub struct ModPart {
     pub entries: Option<Vec<String>>,
     /// Another part this one is meaningless without - Cassidy's voices without its head.
     pub needs: Option<String>,
+    /// Settings this part does not work without, beside the mod's own. Not typed for the interface:
+    /// the plan it confirms states what installing them changes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(skip)]
+    pub needs_settings: Vec<SettingNeed>,
+    /// Software this part does not work without, beside the mod's own. Not typed for the interface:
+    /// the preview before the download lists it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(skip)]
+    pub needs_software: Vec<SoftwareNeed>,
 }
 
 /// How many of a group's options may be taken.
@@ -292,6 +323,12 @@ pub struct ModManifest {
     pub extract_dat: Option<ModExtractDat>,
     /// The lowest sfall version it works with, answered by the updater rather than a refusal.
     pub requires_sfall: Option<String>,
+    /// Settings the mod does not work without, whichever parts are chosen.
+    #[cfg_attr(test, serde(skip_serializing_if = "Vec::is_empty"))]
+    pub needs_settings: Vec<SettingNeed>,
+    /// Software the mod does not work without, whichever parts are chosen.
+    #[cfg_attr(test, serde(skip_serializing_if = "Vec::is_empty"))]
+    pub needs_software: Vec<SoftwareNeed>,
     /// What the mod puts in the mods folder, spelled as the loader names it.
     pub entries: Option<Vec<String>>,
     pub parts: Option<Vec<ModPartGroup>>,
@@ -1019,12 +1056,134 @@ fn parse_order(fields: &BTreeMap<String, &Yaml>) -> Parsed<ModOrder> {
     })
 }
 
+/// Why a setting cannot hold a value, or nothing where it can. The editor's own check, plus a toggle's
+/// two values, which that check leaves to the control that only ever writes one of them.
+fn refused_value(def: &SettingDef, value: &str) -> Option<String> {
+    if let SettingKind::Bool {
+        on_value,
+        off_value,
+    } = &def.kind
+        && value != on_value
+        && value != off_value
+    {
+        return Some(format!("it is {on_value} or {off_value}"));
+    }
+    match validate(def, Some(value)) {
+        Validation::Ok => None,
+        Validation::Rejected(why) => Some(why),
+    }
+}
+
+/// `needs.settings`, on the mod or on a part: the catalog settings it does not work without.
+fn parse_setting_needs(
+    value: Option<&Yaml>,
+    where_at: &str,
+    strictness: Strictness,
+) -> Parsed<Vec<SettingNeed>> {
+    let listed = items(value, where_at)?;
+    if listed.is_empty() {
+        return refuse(format!("{where_at} is empty, so it needs nothing"));
+    }
+    let mut out: Vec<SettingNeed> = Vec::new();
+    for (at, raw) in listed.iter().enumerate() {
+        let entry_at = format!("{where_at} entry {}", at + 1);
+        let fields = record(Some(raw), &entry_at, &["id", "is"], strictness)?;
+        let id = text(
+            fields.get("id").copied(),
+            &format!("{entry_at}'s id"),
+            SHORT_TEXT,
+        )?;
+        // On the refusing side of the ignorance rule: a setting a later catalog adds is one this
+        // version cannot check, and installing anyway would leave a mod that cannot work.
+        let Some(def) = settings().iter().find(|def| def.id == id) else {
+            return needs_newer_zax(format!(
+                "{entry_at} needs the setting \"{id}\", which this version does not know"
+            ));
+        };
+        let mut values = Vec::new();
+        for (n, held) in items(fields.get("is").copied(), &format!("{entry_at}'s values"))?
+            .iter()
+            .enumerate()
+        {
+            let value = literal(Some(held), &format!("{entry_at}'s value {}", n + 1))?;
+            // The first value is what ZAX writes, so a value the setting cannot hold would be written
+            // into the user's file.
+            if let Some(why) = refused_value(def, &value) {
+                return refuse(format!(
+                    "{entry_at}'s value \"{value}\" is not one {id} takes: {why}"
+                ));
+            }
+            values.push(value);
+        }
+        if values.is_empty() {
+            return refuse(format!(
+                "{entry_at} names no value, so nothing could satisfy it"
+            ));
+        }
+        // ZAX writes a managed setting's value on every save, so a flip to another would not hold.
+        if let Some(managed) = &def.managed
+            && !values.contains(&managed.value)
+        {
+            return refuse(format!(
+                "{entry_at} needs {id} at a value ZAX does not allow: it keeps it at {} ({})",
+                managed.value, managed.reason
+            ));
+        }
+        if out.iter().any(|held| held.id == id) {
+            return refuse(format!("{where_at} names \"{id}\" twice"));
+        }
+        out.push(SettingNeed { id, values });
+    }
+    Ok(out)
+}
+
+/// `needs.software`, on the mod or on a part: what it does not work without that ZAX does not provide.
+fn parse_software_needs(
+    value: Option<&Yaml>,
+    where_at: &str,
+    strictness: Strictness,
+) -> Parsed<Vec<SoftwareNeed>> {
+    let listed = items(value, where_at)?;
+    if listed.is_empty() {
+        return refuse(format!("{where_at} is empty, so it needs nothing"));
+    }
+    let mut out = Vec::new();
+    for (at, raw) in listed.iter().enumerate() {
+        let entry_at = format!("{where_at} entry {}", at + 1);
+        let fields = record(Some(raw), &entry_at, &["name", "link"], strictness)?;
+        out.push(SoftwareNeed {
+            name: text(
+                fields.get("name").copied(),
+                &format!("{entry_at}'s name"),
+                SHORT_TEXT,
+            )?,
+            link: match fields.get("link") {
+                None => None,
+                Some(held) => Some(link(Some(held), &format!("{entry_at}'s link"))?),
+            },
+        });
+    }
+    Ok(out)
+}
+
 const PART_GROUP_FIELDS: &[&str] = &["id", "label", "pick"];
 const PART_FIELDS: &[&str] = &[
-    "id", "group", "label", "help", "archive", "entries", "needs",
+    "id",
+    "group",
+    "label",
+    "help",
+    "archive",
+    "entries",
+    "needs",
+    "needs.settings",
+    "needs.software",
 ];
 
-fn parse_part(fields: &BTreeMap<String, &Yaml>, where_at: &str) -> Parsed<ModPart> {
+fn parse_part(
+    fields: &BTreeMap<String, &Yaml>,
+    where_at: &str,
+    strictness: Strictness,
+) -> Parsed<ModPart> {
     let id = text(
         fields.get("id").copied(),
         &format!("{where_at}'s id"),
@@ -1060,6 +1219,22 @@ fn parse_part(fields: &BTreeMap<String, &Yaml>, where_at: &str) -> Parsed<ModPar
                 &format!("{where_at}'s needs"),
                 SHORT_TEXT,
             )?),
+        },
+        needs_settings: match fields.get("needs.settings") {
+            None => Vec::new(),
+            Some(held) => parse_setting_needs(
+                Some(held),
+                &format!("{where_at}'s \"needs.settings\""),
+                strictness,
+            )?,
+        },
+        needs_software: match fields.get("needs.software") {
+            None => Vec::new(),
+            Some(held) => parse_software_needs(
+                Some(held),
+                &format!("{where_at}'s \"needs.software\""),
+                strictness,
+            )?,
         },
     })
 }
@@ -1154,7 +1329,7 @@ fn parse_parts(
                 "{where_at} is in the group \"{group}\", which \"part-groups\" does not declare"
             ));
         };
-        let part = parse_part(&fields, &where_at)?;
+        let part = parse_part(&fields, &where_at, strictness)?;
         // Unique across the manifest rather than per group: the recorded selection names ids flat.
         if by_id.contains_key(&part.id) {
             return refuse(format!("\"parts\" names \"{}\" twice", part.id));
@@ -1409,6 +1584,8 @@ const MANIFEST_FIELDS: &[&str] = &[
     "archive",
     "needs.game",
     "needs.sfall",
+    "needs.settings",
+    "needs.software",
     "entries",
     "order.overrides",
     "order.overridden-by",
@@ -1817,6 +1994,15 @@ fn read_manifest(
         requires_sfall = Some(stated);
     }
 
+    let needs_settings = match fields.get("needs.settings") {
+        None => Vec::new(),
+        Some(held) => parse_setting_needs(Some(held), "\"needs.settings\"", strictness)?,
+    };
+    let needs_software = match fields.get("needs.software") {
+        None => Vec::new(),
+        Some(held) => parse_software_needs(Some(held), "\"needs.software\"", strictness)?,
+    };
+
     // Declared together or not at all.
     if fields.contains_key("part-groups") != fields.contains_key("parts") {
         return refuse(
@@ -1831,6 +2017,18 @@ fn read_manifest(
             strictness,
         )?),
     };
+    // A base mod's own installer, or a payload creating another install, writes outside what ZAX
+    // plans, so ZAX has no install of its own to set a value on or refuse.
+    let parts_need = parts
+        .iter()
+        .flatten()
+        .flat_map(|group| &group.options)
+        .any(|part| !part.needs_settings.is_empty());
+    if mod_type == ModType::Base && (!needs_settings.is_empty() || parts_need) {
+        return refuse(
+            "\"needs.settings\" belongs to a mod ZAX installs into mods/, not to a base mod",
+        );
+    }
     if parts.is_some() && fields.contains_key("archive") {
         return refuse(
             "it states both \"archive\" and \"parts\", where each part names the asset it deploys",
@@ -1911,6 +2109,8 @@ fn read_manifest(
         inputs,
         extract_dat,
         requires_sfall,
+        needs_settings,
+        needs_software,
         entries: match fields.get("entries") {
             None => None,
             Some(held) => Some(parse_entries(Some(held), "\"entries\"")?),
@@ -2555,6 +2755,81 @@ mod tests {
     }
 
     #[test]
+    fn a_setting_need_is_read_with_its_values_in_order() {
+        let manifest = accepted(&minimal(
+            "needs.settings:\n  - { id: sfall.Sound.AllowDShowSound, is: [1, 0] }\n",
+        ));
+        assert_eq!(
+            manifest.needs_settings,
+            [SettingNeed {
+                id: "sfall.Sound.AllowDShowSound".to_owned(),
+                values: vec!["1".to_owned(), "0".to_owned()],
+            }]
+        );
+    }
+
+    #[test]
+    fn a_setting_need_the_catalog_does_not_carry_asks_for_a_newer_zax() {
+        let said = refusal(&minimal(
+            "needs.settings:\n  - { id: sfall.Sound.NoSuchKey, is: [1] }\n",
+        ));
+        assert!(said.contains("needs a newer version of ZAX"), "{said}");
+        assert!(said.contains("sfall.Sound.NoSuchKey"), "{said}");
+    }
+
+    #[test]
+    fn a_setting_need_naming_a_value_the_setting_cannot_hold_is_refused() {
+        // The first value is written into the user's file, so it has to be one the setting takes.
+        let said = refusal(&minimal(
+            "needs.settings:\n  - { id: sfall.Sound.AllowDShowSound, is: [yes] }\n",
+        ));
+        assert!(
+            said.contains("\"yes\" is not one sfall.Sound.AllowDShowSound takes"),
+            "{said}"
+        );
+    }
+
+    #[test]
+    fn a_setting_need_with_no_value_or_named_twice_is_refused() {
+        assert!(
+            refusal(&minimal(
+                "needs.settings:\n  - { id: sfall.Sound.AllowDShowSound, is: [] }\n"
+            ))
+            .contains("names no value")
+        );
+        assert!(
+            refusal(&minimal(
+                "needs.settings:\n  - { id: sfall.Sound.AllowDShowSound, is: [1] }\n  - { id: sfall.Sound.AllowDShowSound, is: [1] }\n"
+            ))
+            .contains("twice")
+        );
+        assert!(refusal(&minimal("needs.settings: []\n")).contains("needs nothing"));
+        assert!(
+            refusal(&minimal(
+                "needs.settings:\n  - { id: hires.MAIN.UAC_AWARE, is: [1] }\n"
+            ))
+            .contains("ZAX does not allow"),
+            "a managed setting holds ZAX's value"
+        );
+        assert!(refusal(&minimal("needs.software: []\n")).contains("needs nothing"));
+        assert!(
+            refusal(&minimal(
+                "needs.software:\n  - { name: A decoder, link: \"http://example.com\" }\n"
+            ))
+            .contains("not an https address")
+        );
+    }
+
+    #[test]
+    fn a_base_mod_cannot_need_a_setting() {
+        let said = refusal(&minimal(
+            "type: base\nbecomes: fallout2rpu\ninstaller.windows.built-with: inno\n\
+             needs.settings:\n  - { id: sfall.Sound.AllowDShowSound, is: [1] }\n",
+        ));
+        assert!(said.contains("not to a base mod"), "{said}");
+    }
+
+    #[test]
     fn a_needs_sfall_that_is_not_a_version_is_refused() {
         assert!(refusal(&minimal("needs.sfall: \">=4.5\"\n")).contains("not a version"));
         assert_eq!(
@@ -2713,6 +2988,7 @@ mod corpus {
                 "entries.yml",
                 "full.yml",
                 "minimal.yml",
+                "needs.yml",
                 "parts.yml",
                 "settings.yml",
                 "tagged.yml",
@@ -2748,7 +3024,7 @@ mod corpus {
             read += 1;
         }
         // A moved corpus reads as nothing to compare, which the loop above would pass.
-        assert_eq!(read, 8);
+        assert_eq!(read, 9);
     }
 
     #[test]

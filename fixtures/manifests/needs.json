@@ -1,0 +1,30 @@
+{
+  "defaults": {},
+  "parses": {
+    "grants": [],
+    "replaces": [],
+    "id": "hqmusic",
+    "name": "HQ music",
+    "version": "8.1",
+    "type": "pluggable",
+    "needsSettings": [{ "id": "sfall.Sound.AllowDShowSound", "values": ["1"] }],
+    "parts": [
+      {
+        "label": "Pack",
+        "pick": "one",
+        "options": [
+          { "id": "hq", "label": "HQ ACM", "archive": "hq.zip" },
+          {
+            "id": "wav",
+            "label": "Lossless WAV",
+            "archive": "wav.zip",
+            "needsSettings": [{ "id": "sfall.Sound.AllowDShowSound", "values": ["1"] }]
+          }
+        ]
+      }
+    ],
+    "conflicts": [],
+    "settings": [],
+    "dropped": []
+  }
+}

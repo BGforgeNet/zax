@@ -1,0 +1,20 @@
+spec: 1
+id: hqmusic
+name: HQ music
+version: "8.1"
+game: fallout2
+needs.settings:
+  - { id: sfall.Sound.AllowDShowSound, is: [1] }
+part-groups:
+  - { id: pack, label: Pack, pick: one }
+parts:
+  - id: hq
+    group: pack
+    label: HQ ACM
+    archive: hq.zip
+  - id: wav
+    group: pack
+    label: Lossless WAV
+    archive: wav.zip
+    needs.settings:
+      - { id: sfall.Sound.AllowDShowSound, is: [1] }

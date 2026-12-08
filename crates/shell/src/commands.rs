@@ -25,6 +25,7 @@ use zax_fallout2::engine_choice::BuildPick;
 use zax_fallout2::engine_release::EngineRelease;
 use zax_fallout2::manifest::ModPart;
 use zax_fallout2::mod_choice::{ChoiceGroup, toggle_option};
+use zax_fallout2::mod_install::ModPreview;
 use zax_fallout2::mods::OrderSwap;
 use zax_fallout2::settings_session::Requirement;
 use zax_fallout2::sfall::SfallUpdate;
@@ -239,6 +240,19 @@ pub async fn change_sfall(
 #[tauri::command]
 pub async fn read_mod_listing(backend: Held<'_>, refresh: bool) -> Answer<AppView> {
     off_thread(&backend, move |backend| backend.read_mod_listing(refresh)).await
+}
+
+#[tauri::command]
+pub async fn preview_mod(
+    backend: Held<'_>,
+    mod_id: String,
+    choices: Option<Vec<String>>,
+    version: Option<String>,
+) -> Answer<Option<ModPreview>> {
+    off_thread(&backend, move |backend| {
+        backend.preview_selected_mod(&mod_id, &choices.unwrap_or_default(), version.as_deref())
+    })
+    .await
 }
 
 #[tauri::command]

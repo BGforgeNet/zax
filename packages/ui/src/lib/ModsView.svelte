@@ -1,6 +1,9 @@
 <script lang="ts">
   import type { GameType } from "./bindings/GameType";
   import type { ModOffer } from "./bindings/ModOffer";
+  import type { PartPreview } from "./bindings/PartPreview";
+  import type { PlannedSetting } from "./bindings/PlannedSetting";
+  import type { SoftwareNeed } from "./bindings/SoftwareNeed";
   import type { ModSettingsGroup } from "./bindings/ModSettingsGroup";
   import Dialog from "./Dialog.svelte";
   import EngineCaution from "./EngineCaution.svelte";
@@ -697,24 +700,100 @@
   {/snippet}
 </Dialog>
 
-<Dialog open={store.modParts !== null} title="Choose what to install" dismiss={() => store.dismissModParts()}>
-  {#if store.modParts?.offer.choices}
-    {@const chosen = store.modParts.chosen}
-    {#if store.modParts.offer.choices.carried.dropped.length > 0}
+<!-- What the mod needs set, said before the install changes the user's file; put back on removal. The same list
+     before the download and in the plan after it. -->
+{#snippet settingChanges(settings: readonly PlannedSetting[])}
+  {#if settings.length > 0}
+    <p class="plan-lead">Changes settings it needs - put back when nothing installed needs them:</p>
+    <ul class="plan">
+      {#each settings as setting (setting.id)}
+        <li>
+          {setting.label}: <code>{setting.file} [{setting.section}] {setting.key}</code>
+          <span class="note">{setting.from ?? "not set"} to {setting.to}</span>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+{/snippet}
+
+<!-- Software the mod or a part needs and ZAX does not install. The link is asked for by its place in the
+     manifest, as a mod's pages are, so nothing here hands the opener an address. -->
+{#snippet softwareNeeds(offer: ModOffer, part: string | null, needs: readonly SoftwareNeed[])}
+  {#each needs as need, at (at)}
+    <span class="note"
+      >Needs {need.name}{#if need.link}:
+        <button
+          class="link"
+          disabled={store.busy !== null}
+          title={store.busyReason}
+          onclick={() => void store.open({ what: "software", id: offer.id, part, at })}>{need.link}</button
+        >{/if}</span
+    >
+  {/each}
+{/snippet}
+
+<!-- Before anything is downloaded: the parts to choose, when the choice cannot be carried over from the record,
+     and what the install costs, needs and changes. The plan dialog follows it as always. -->
+<Dialog
+  open={store.modParts !== null}
+  title={store.modParts?.ask ? "Choose what to install" : `Before downloading ${store.modParts?.offer.name ?? ""}`}
+  dismiss={() => store.dismissModParts()}
+>
+  {#if store.modParts}
+    {@const held = store.modParts}
+    {@const preview = held.preview}
+    {@const shown = (id: string) => preview?.parts.find((one) => one.id === id)}
+    {#if held.ask && held.offer.choices}
+      {@render partChoice(held.offer, held.chosen, shown)}
+    {:else}
+      {#each held.chosen as id (id)}
+        {@const one = shown(id)}
+        <p class="plan-lead">
+          <span class="part-name">{partLabels(held.offer, [id])[0]}</span>
+          {#if one?.size != null}<span class="note">{megabytes(one.size)}</span>{/if}
+          {@render softwareNeeds(held.offer, id, one?.software ?? [])}
+        </p>
+      {/each}
+    {/if}
+    {#if preview}
+      {#if preview.software.length > 0}
+        <p class="plan-lead">{@render softwareNeeds(held.offer, null, preview.software)}</p>
+      {/if}
+      {@render settingChanges(preview.settings)}
+      {#if preview.download !== null && preview.download > 0}
+        <p class="plan-lead">Download: {megabytes(preview.download)}</p>
+      {/if}
+    {/if}
+  {/if}
+  {#snippet footer()}
+    <button onclick={() => store.dismissModParts()}>Cancel</button>
+    <!-- A mod installing none of its own parts installs nothing, so the button waits for one. -->
+    <button
+      class="primary"
+      disabled={store.modParts?.offer.choices !== null && store.modParts?.chosen.length === 0}
+      onclick={() => void store.confirmModParts()}
+    >
+      Continue
+    </button>
+  {/snippet}
+</Dialog>
+
+{#snippet partChoice(offer: ModOffer, chosen: readonly string[], shown: (id: string) => PartPreview | undefined)}
+  {#if offer.choices}
+    {#if offer.choices.carried.dropped.length > 0}
       <p class="plan-lead">
-        No longer offered by {store.modParts.offer.version}, so it cannot be kept:
-        <code>{store.modParts.offer.choices.carried.dropped.join(", ")}</code>.
+        No longer offered by {offer.version}, so it cannot be kept:
+        <code>{offer.choices.carried.dropped.join(", ")}</code>.
       </p>
     {/if}
-    {#each store.modParts.offer.choices.groups as group (group.label)}
+    {#each offer.choices.groups as group (group.label)}
       <fieldset class="parts">
         <legend>{group.label}</legend>
         {#each group.options as part (part.id)}
           <!-- What this part waits on, by the name the manifest gave it, or nothing when it waits on none. -->
           {@const waits =
-            part.needs === null || chosen.includes(part.needs)
-              ? null
-              : partLabels(store.modParts.offer, [part.needs])[0]}
+            part.needs === null || chosen.includes(part.needs) ? null : partLabels(offer, [part.needs])[0]}
+          {@const one = shown(part.id)}
           <label class="part" class:blocked={waits !== null}>
             <input
               type={group.pick === "one" ? "radio" : "checkbox"}
@@ -728,20 +807,15 @@
               {#if part.help}<span class="note">{part.help}</span>{/if}
               <!-- Named rather than merely greyed: what to tick to make it available is the whole answer. -->
               {#if waits !== null}<span class="note">Needs {waits}.</span>{/if}
+              {#if one?.size != null}<span class="note">{megabytes(one.size)}</span>{/if}
+              {@render softwareNeeds(offer, part.id, one?.software ?? [])}
             </span>
           </label>
         {/each}
       </fieldset>
     {/each}
   {/if}
-  {#snippet footer()}
-    <button onclick={() => store.dismissModParts()}>Cancel</button>
-    <!-- A mod installing none of its own parts installs nothing, so the button waits for one. -->
-    <button class="primary" disabled={store.modParts?.chosen.length === 0} onclick={() => void store.confirmModParts()}>
-      Continue
-    </button>
-  {/snippet}
-</Dialog>
+{/snippet}
 
 <!-- What the mod cannot know and ZAX cannot find: where the user keeps the other game it reads from. Asked
      before the download, since a folder that is not the right one is the likeliest thing to be wrong. -->
@@ -873,6 +947,7 @@
         Load order: <code>{plan.orderLines.join(", ")}</code> enabled.
       </p>
     {/if}
+    {@render settingChanges(plan.settings)}
   {/if}
   {#snippet footer()}
     <button onclick={() => store.dismissModPlan()}>Cancel</button>

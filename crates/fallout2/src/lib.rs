@@ -30,6 +30,7 @@ pub mod mod_created;
 pub mod mod_feed;
 pub mod mod_ini;
 pub mod mod_install;
+pub mod mod_needs;
 pub mod mod_parts;
 pub mod mod_state;
 pub mod mod_transaction;

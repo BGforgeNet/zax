@@ -1223,6 +1223,20 @@ impl Backend {
         )
     }
 
+    /// Previews a mod against the selected install, before any download.
+    ///
+    /// # Errors
+    ///
+    /// Fails where no install is selected, and for every reason the preview does.
+    pub fn preview_selected_mod(
+        &self,
+        mod_id: &str,
+        choices: &[String],
+        version: Option<&str>,
+    ) -> Result<Option<crate::mod_install::ModPreview>> {
+        self.preview_mod(&self.refuse_over_edits()?, mod_id, choices, version)
+    }
+
     /// # Errors
     ///
     /// Fails where no install is selected, or the file is not one of the mod's own.

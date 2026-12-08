@@ -867,7 +867,7 @@ describe("the parts dialog", () => {
   });
 
   test("draws one control per part, under the group the manifest named", () => {
-    store.modParts = { offer: offer({ choices: choice() }), chosen: ["core"] } as never;
+    store.modParts = { offer: offer({ choices: choice() }), chosen: ["core"], ask: true, preview: null } as never;
     const drawn = view();
     expect(drawn.one("legend").textContent).toBe("Content");
     expect(drawn.all(".part-name").map((one) => one.textContent)).toEqual(["Core files", "Extra maps"]);
@@ -875,35 +875,105 @@ describe("the parts dialog", () => {
   });
 
   test("names what an unavailable part is waiting for rather than only greying it", () => {
-    store.modParts = { offer: offer({ choices: choice() }), chosen: [] } as never;
+    store.modParts = { offer: offer({ choices: choice() }), chosen: [], ask: true, preview: null } as never;
     const drawn = view();
     expect(drawn.text()).toContain("Needs Core files.");
     expect(drawn.all<HTMLInputElement>("input[type=checkbox]")[1]!.disabled).toBe(true);
   });
 
   test("stops waiting once the part it needs is ticked", () => {
-    store.modParts = { offer: offer({ choices: choice() }), chosen: ["core"] } as never;
+    store.modParts = { offer: offer({ choices: choice() }), chosen: ["core"], ask: true, preview: null } as never;
     const drawn = view();
     expect(drawn.text()).not.toContain("Needs Core files.");
     expect(drawn.all<HTMLInputElement>("input[type=checkbox]")[1]!.disabled).toBe(false);
   });
 
   test("names a recorded part this release dropped, by the version that dropped it", () => {
-    store.modParts = { offer: offer({ choices: choice({ dropped: ["oldmaps"] }) }), chosen: ["core"] } as never;
+    store.modParts = {
+      offer: offer({ choices: choice({ dropped: ["oldmaps"] }) }),
+      chosen: ["core"],
+      ask: true,
+      preview: null,
+    } as never;
     expect(view().text()).toContain("No longer offered by 14.8, so it cannot be kept: oldmaps");
   });
 
   test("draws a pick-one group as radios", () => {
     const groups = [{ label: "Speed", pick: "one", options: [part("fast", "Fast")] }];
-    store.modParts = { offer: offer({ choices: choice({ groups }) }), chosen: ["fast"] } as never;
+    store.modParts = {
+      offer: offer({ choices: choice({ groups }) }),
+      chosen: ["fast"],
+      ask: true,
+      preview: null,
+    } as never;
     expect(view().all("input[type=radio]").length).toBe(1);
   });
 
+  const flip = {
+    id: "sfall.Sound.AllowDShowSound",
+    label: "Allow DirectShow sound",
+    file: "ddraw.ini",
+    section: "Sound",
+    key: "AllowDShowSound",
+    from: "0",
+    to: "1",
+  };
+  const decoder = { name: "A FLAC decoder", link: "https://example.com/flac" };
+
+  test("shows each part's size and needs, and what the choice changes, before the download", () => {
+    store.modParts = {
+      offer: offer({ choices: choice() }),
+      chosen: ["core"],
+      ask: true,
+      preview: {
+        software: [],
+        parts: [
+          { id: "core", size: 3 * 1024 * 1024, software: [] },
+          { id: "extra", size: 512 * 1024, software: [decoder] },
+        ],
+        download: 3 * 1024 * 1024,
+        settings: [flip],
+      },
+    } as never;
+    const text = view().text();
+    expect(text).toContain("3.0 MB");
+    expect(text).toContain("512 KB");
+    expect(text).toContain("Needs A FLAC decoder: https://example.com/flac");
+    expect(text).toContain("Allow DirectShow sound: ddraw.ini [Sound] AllowDShowSound 0 to 1");
+    expect(text).toContain("Download: 3.0 MB");
+  });
+
+  test("opens a needed program's link by its place in the manifest, not by its address", () => {
+    const open = vi.spyOn(store, "open").mockResolvedValue();
+    store.modParts = {
+      offer: offer({ choices: choice() }),
+      chosen: ["core"],
+      ask: true,
+      preview: { software: [], parts: [{ id: "extra", size: 1, software: [decoder] }], download: 1, settings: [] },
+    } as never;
+    view().control("https://example.com/flac").click();
+    expect(open).toHaveBeenCalledWith({ what: "software", id: "fo2tweaks", part: "extra", at: 0 });
+  });
+
+  test("without a choice to make, shows only what the install needs and changes", () => {
+    store.modParts = {
+      offer: offer({ choices: choice() }),
+      chosen: ["core"],
+      ask: false,
+      preview: { software: [decoder], parts: [], download: 1024 * 1024, settings: [flip] },
+    } as never;
+    const drawn = view();
+    expect(drawn.all("fieldset").length).toBe(0);
+    expect(drawn.text()).toContain("Before downloading FO2tweaks");
+    expect(drawn.text()).toContain("Needs A FLAC decoder");
+    expect(drawn.text()).toContain("AllowDShowSound 0 to 1");
+  });
+
   test("holds Continue when nothing is ticked, since that installs nothing", () => {
-    store.modParts = { offer: offer({ choices: choice() }), chosen: [] } as never;
+    store.modParts = { offer: offer({ choices: choice() }), chosen: [], ask: true, preview: null } as never;
     expect(view().control("Continue").hasAttribute("disabled")).toBe(true);
 
-    store.modParts = { offer: offer({ choices: choice() }), chosen: ["core"] } as never;
+    store.modParts = { offer: offer({ choices: choice() }), chosen: ["core"], ask: true, preview: null } as never;
     expect(view().control("Continue").hasAttribute("disabled")).toBe(false);
   });
 });
@@ -1058,6 +1128,7 @@ describe("the plan dialog", () => {
         orderLines: ["fo2tweaks.dat"],
         removes: ["mods/old.dat"],
         parts: null,
+        settings: [],
         fingerprint: "f",
       },
     } as never;
@@ -1070,11 +1141,67 @@ describe("the plan dialog", () => {
     expect(text).toContain("Load order: fo2tweaks.dat enabled.");
   });
 
+  test("names each setting the install changes, with the value it had and the one it gets", () => {
+    store.modPlan = {
+      offer: offer(),
+      version: "14.8",
+      plan: {
+        kind: "stacking",
+        files: [],
+        orderLines: [],
+        removes: [],
+        parts: null,
+        settings: [
+          {
+            id: "sfall.Sound.AllowDShowSound",
+            label: "Play mp3, wma or wav in place of ACM",
+            file: "ddraw.ini",
+            section: "Sound",
+            key: "AllowDShowSound",
+            from: "0",
+            to: "1",
+          },
+          {
+            id: "sfall.Misc.Example",
+            label: "Example",
+            file: "ddraw.ini",
+            section: "Misc",
+            key: "Example",
+            from: null,
+            to: "2",
+          },
+        ],
+        fingerprint: "f",
+      },
+    } as never;
+    const text = view().text();
+    expect(text).toContain("Changes settings it needs");
+    expect(text).toContain("Play mp3, wma or wav in place of ACM: ddraw.ini [Sound] AllowDShowSound 0 to 1");
+    expect(text).toContain("Example: ddraw.ini [Misc] Example not set to 2");
+  });
+
+  test("says nothing about settings when the install changes none", () => {
+    store.modPlan = {
+      offer: offer(),
+      version: "14.8",
+      plan: { kind: "stacking", files: [], orderLines: [], removes: [], parts: null, settings: [], fingerprint: "f" },
+    } as never;
+    expect(view().text()).not.toContain("Changes settings");
+  });
+
   test("says a single dropped part is, and two are, no longer offered", () => {
     const withDropped = (dropped: string[]) => ({
       offer: offer({ choices: { carried: { selection: [], dropped, ask: false }, groups: [] } }),
       version: "14.8",
-      plan: { kind: "stacking", files: [], orderLines: [], removes: [], parts: ["core"], fingerprint: "f" },
+      plan: {
+        kind: "stacking",
+        files: [],
+        orderLines: [],
+        removes: [],
+        parts: ["core"],
+        settings: [],
+        fingerprint: "f",
+      },
     });
     store.modPlan = withDropped(["oldmaps"]) as never;
     expect(view().text()).toContain("oldmaps is no longer offered");
@@ -1100,7 +1227,15 @@ describe("the plan dialog", () => {
         },
       }),
       version: "14.8",
-      plan: { kind: "stacking", files: [], orderLines: [], removes: [], parts: ["core", "gone"], fingerprint: "f" },
+      plan: {
+        kind: "stacking",
+        files: [],
+        orderLines: [],
+        removes: [],
+        parts: ["core", "gone"],
+        settings: [],
+        fingerprint: "f",
+      },
     } as never;
     expect(view().text()).toContain("Parts: Core files, gone.");
   });

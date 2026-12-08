@@ -47,7 +47,7 @@ use crate::files::CONFIG_FILES;
 use crate::hires::installed_hires_version;
 use crate::install_lock::still_running;
 use crate::launch::{game_program, plan_launch};
-use crate::manifest::{DroppedSetting, ModSetting, may_write};
+use crate::manifest::{DroppedSetting, ModSetting, may_write, part_options};
 use crate::mod_asset::ModProgress;
 use crate::mod_base::{BaseInstallOutcome, BaseInstallPlan, apply_base_install, plan_base_install};
 use crate::mod_create::{
@@ -58,9 +58,10 @@ use crate::mod_feed::{
     read_mod_feeds, read_mod_install_state, release_named,
 };
 use crate::mod_install::{
-    ModInstallOutcome, ModInstallPlan, ModRemoval, apply_mod_install, open_transaction,
-    plan_mod_install, restore_mod_install, uninstall_mod,
+    ModInstallOutcome, ModInstallPlan, ModPreview, ModRemoval, apply_mod_install, open_transaction,
+    plan_mod_install, preview_mod_install, restore_mod_install, uninstall_mod,
 };
+use crate::mod_needs::{FlippedSetting, PlannedSetting, changes_for, release_unneeded};
 use crate::mod_transaction::release_of;
 use crate::mods::{
     ModsSaveRequest, ModsSnapshot, OrderFormat, OrderSwap, preview_order_swap, read_mods,
@@ -132,10 +133,21 @@ pub enum ModPage {
 #[ts(export, export_to = "../../../packages/ui/src/lib/bindings/")]
 #[serde(tag = "what", rename_all = "lowercase")]
 pub enum OpenTarget {
-    Own { directory: OwnDirectory },
+    Own {
+        directory: OwnDirectory,
+    },
     Log,
     Download,
-    Mod { id: String, page: ModPage },
+    Mod {
+        id: String,
+        page: ModPage,
+    },
+    /// The link of a mod's `needs.software` entry: its `at`th, of the part named or of the mod itself.
+    Software {
+        id: String,
+        part: Option<String>,
+        at: usize,
+    },
 }
 
 pub const RELEASES_PAGE: &str = "https://github.com/BGforgeNet/zax/releases/latest";
@@ -908,6 +920,33 @@ impl Backend {
         self.reporting(|reporter| plan_for(self, install, &chosen, answers, reporter))
     }
 
+    /// What installing a mod with these parts would download, need and change, read without
+    /// downloading anything. Nothing for a mod whose own installer, or a created install, decides what
+    /// lands.
+    ///
+    /// # Errors
+    ///
+    /// Fails where the release cannot be resolved, and for what planning the settings refuses.
+    pub fn preview_mod(
+        &self,
+        install: &Install,
+        mod_id: &str,
+        choices: &[String],
+        version: Option<&str>,
+    ) -> Result<Option<ModPreview>> {
+        let chosen = self.release_for_mod(install, mod_id, choices, version)?;
+        let manifest = &chosen.release.manifest;
+        if manifest.creates.is_some() || manifest.mod_type == crate::manifest::ModType::Base {
+            return Ok(None);
+        }
+        preview_mod_install(
+            &chosen.release,
+            &chosen.selection,
+            &self.load_config_files(&install.path)?,
+        )
+        .map(Some)
+    }
+
     /// Installs the plan whose fingerprint this is; one that no longer resolves the same is refused.
     ///
     /// # Errors
@@ -957,16 +996,19 @@ impl Backend {
                     self.shell.millis(),
                 )
                 .map(InstallOutcome::Base),
-                InstallPlan::Stacking(plan) => apply_mod_install(
-                    self.platform(),
-                    install,
-                    &chosen.release,
-                    &plan,
-                    &reporter.mods(),
-                    now,
-                    self.shell.millis(),
-                )
-                .map(InstallOutcome::Stacking),
+                InstallPlan::Stacking(plan) => {
+                    let outcome = apply_mod_install(
+                        self.platform(),
+                        install,
+                        &chosen.release,
+                        &plan,
+                        &reporter.mods(),
+                        now,
+                        self.shell.millis(),
+                    )?;
+                    self.settle_settings(install, &plan.settings, &chosen.release.manifest.name)?;
+                    Ok(InstallOutcome::Stacking(outcome))
+                }
             }
         })
     }
@@ -1016,13 +1058,64 @@ impl Backend {
     /// Fails where another writer holds the directory, where the mod's type forbids removal, or where
     /// nothing of it is here.
     pub fn remove_mod(&self, install: &Install, mod_id: &str) -> Result<ModRemoval> {
-        uninstall_mod(
+        let removal = uninstall_mod(
             self.platform(),
             install,
             mod_id,
             self.shell.now(),
             self.shell.millis(),
-        )
+        )?;
+        self.settle_settings(install, &[], mod_id)?;
+        Ok(removal)
+    }
+
+    /// Sets what a mod just installed needs, then puts back what no installed mod needs any more.
+    ///
+    /// After the install's own commit rather than one of its phases: the config files are the user's
+    /// and are written through the same guarded save the Settings tab uses, and a value that could
+    /// not be set leaves a working install whose setting the user can still change by hand.
+    fn settle_settings(
+        &self,
+        install: &Install,
+        planned: &[PlannedSetting],
+        name: &str,
+    ) -> Result<()> {
+        let mut record = load_record(self.platform(), &install.path)?;
+        if planned.is_empty() && record.flipped.is_empty() {
+            return Ok(());
+        }
+        let contents = self.load_config_files(&install.path)?;
+        let mut changes = changes_for(planned, &contents);
+        for one in planned {
+            // The first value replaced is the one to put back: a second mod setting it again found
+            // ZAX's own value there.
+            record
+                .flipped
+                .entry(one.id.clone())
+                .or_insert_with(|| FlippedSetting {
+                    from: one.from.clone(),
+                    to: one.to.clone(),
+                });
+        }
+        let (kept, restores) = release_unneeded(&record, &contents);
+        changes.extend(restores);
+        if !changes.is_empty() {
+            let outcome = self.save_config_files(&SaveRequest {
+                install_path: std::path::PathBuf::from(&install.path),
+                original: contents,
+                changes,
+                paths: zax_core::config_io::ConfigFilePaths::new(),
+            })?;
+            if let SaveOutcome::Stale(files) = outcome {
+                return Err(Error::Unsupported(format!(
+                    "{name} is done, but {} changed while it ran, so the settings it needs were not \
+                     changed. Check them on the Settings tab.",
+                    files.join(", ")
+                )));
+            }
+        }
+        record.flipped = kept;
+        save_record(self.platform(), &record)
     }
 
     /// The installed mods' settings schemas, rendered by the same per-kind controls the catalog uses.
@@ -1386,6 +1479,28 @@ impl Backend {
                 };
                 self.platform().process().open(Path::new(&url))
             }
+            OpenTarget::Software { id, part, at } => {
+                let held = self
+                    .feeds_held()
+                    .releases
+                    .into_iter()
+                    .find(|one| one.manifest.id == *id);
+                let url = held.and_then(|one| {
+                    let needs = match part {
+                        None => one.manifest.needs_software,
+                        Some(part) => part_options(&one.manifest)
+                            .into_iter()
+                            .find(|option| option.id == *part)?
+                            .needs_software
+                            .clone(),
+                    };
+                    needs.into_iter().nth(*at)?.link
+                });
+                let Some(url) = url else {
+                    return Err(Error::Unsupported(format!("{id} publishes no such link.")));
+                };
+                self.platform().process().open(Path::new(&url))
+            }
             // Resolved here rather than named by the interface: a renderer that could give the address
             // would be handing an argument to the system's own opener. The page when the feed cannot be
             // reached - a user who pressed a download button was going there anyway, and it needs no
@@ -1469,6 +1584,7 @@ fn plan_for(
         install,
         &chosen.release,
         &chosen.selection,
+        &backend.load_config_files(&install.path)?,
         &reporter.mods(),
     )
     .map(InstallPlan::Stacking)
@@ -1765,6 +1881,81 @@ mod tests {
             before: BTreeMap::new(),
             carried: BTreeMap::new(),
         }
+    }
+
+    /// A recorded mod that needs sfall's DirectShow playback, and the record holding the value ZAX set
+    /// for it over the `0` that was there.
+    fn with_flipped_for(platform: &MemoryPlatform, ids: &[&str]) {
+        let mods = ids
+            .iter()
+            .map(|id| InstalledMod {
+                id: (*id).to_owned(),
+                files: vec![format!("mods/{id}.dat")],
+                manifest: format!(
+                    "spec: 1\nid: {id}\nname: {id}\nversion: 1.0\ngame: fallout2\narchive: {id}.zip\n\
+                     needs.settings:\n  - {{ id: sfall.Sound.AllowDShowSound, is: [1] }}\n"
+                ),
+                ..recorded_mod()
+            })
+            .collect();
+        save_record(
+            platform,
+            &InstallRecord {
+                path: "/games/f2".to_owned(),
+                mods,
+                flipped: BTreeMap::from([(
+                    "sfall.Sound.AllowDShowSound".to_owned(),
+                    FlippedSetting {
+                        from: Some("0".to_owned()),
+                        to: "1".to_owned(),
+                    },
+                )]),
+                ..InstallRecord::default()
+            },
+        )
+        .expect("a record");
+    }
+
+    #[test]
+    fn removing_the_last_mod_that_needs_a_value_puts_the_old_one_back() {
+        let (backend, platform) = backend_with(&[
+            ("/games/f2/ddraw.ini", "[Sound]\nAllowDShowSound=1\n"),
+            ("/games/f2/mods/music.dat", "x"),
+        ]);
+        with_flipped_for(&platform, &["music"]);
+        backend.remove_mod(&install(), "music").expect("a removal");
+        assert_eq!(
+            platform.text_at("/games/f2/ddraw.ini").as_deref(),
+            Some("[Sound]\nAllowDShowSound=0\n")
+        );
+        assert!(
+            load_record(platform.as_ref(), "/games/f2")
+                .expect("a record")
+                .flipped
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_value_another_installed_mod_needs_stays_through_a_removal() {
+        let (backend, platform) = backend_with(&[
+            ("/games/f2/ddraw.ini", "[Sound]\nAllowDShowSound=1\n"),
+            ("/games/f2/mods/music.dat", "x"),
+            ("/games/f2/mods/speech.dat", "x"),
+        ]);
+        with_flipped_for(&platform, &["music", "speech"]);
+        backend.remove_mod(&install(), "music").expect("a removal");
+        assert_eq!(
+            platform.text_at("/games/f2/ddraw.ini").as_deref(),
+            Some("[Sound]\nAllowDShowSound=1\n")
+        );
+        let record = load_record(platform.as_ref(), "/games/f2").expect("a record");
+        assert_eq!(record.flipped.len(), 1);
+        backend.remove_mod(&install(), "speech").expect("a removal");
+        assert_eq!(
+            platform.text_at("/games/f2/ddraw.ini").as_deref(),
+            Some("[Sound]\nAllowDShowSound=0\n")
+        );
     }
 
     #[test]

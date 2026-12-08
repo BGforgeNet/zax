@@ -23,6 +23,8 @@ last part is a name you choose, as in `settings.sections.main`, is one field per
 | `archive`                      | unless sole        | The asset carrying the payload. Needed unless the release has one archive and no more. |
 | `needs.game`                   | no                 | The game types it installs on; see below. Absent means any.                            |
 | `needs.sfall`                  | no                 | The lowest sfall version it works with, read as "this or newer".                       |
+| `needs.settings`               | no                 | ZAX settings it does not work without, each `{ id, is }`; see below.                   |
+| `needs.software`               | no                 | Software it does not work without, each `{ name, link }`; see below.                   |
 | `entries`                      | no                 | What the mod puts in `mods/`, as the loader names them; see below. Default: derived.   |
 | `order.overrides`              | no                 | Entries its files win over, as entries rather than ids; see below.                     |
 | `order.overridden-by`          | no                 | Entries that win over its files.                                                       |
@@ -80,6 +82,31 @@ needs.sfall: "4.4.5"
 that delegates to an installer defaults to vanilla alone. `needs.sfall` is the lowest version it works with, read as
 "this or newer" - a bare version rather than a bound, since a ceiling or an exact pin is nothing ZAX acts on.
 An install below it is told so, with ZAX's own sfall updater named as the answer.
+
+```yaml
+needs.settings:
+  - { id: sfall.Sound.AllowDShowSound, is: [1] }
+```
+
+`needs.settings` names settings from ZAX's own catalog, by the ids `gated-by` uses, and the values that serve. A
+part can carry the same list, which applies while that part is chosen. A need already met changes nothing. For
+the rest, the screen before the download and the install plan name the setting, its value now and the one it
+gets, which is the first `is` value; ZAX sets it once the files are in and records what it replaced. It goes back
+when no installed mod needs it any more, unless the user has changed it since. A key the file did not hold before
+stays as ZAX wrote it. A game folder without the setting's file refuses the install before the download.
+
+A value the setting cannot hold, a value other than the one ZAX keeps a managed setting at, or a setting this
+version's catalog does not carry refuses the manifest; a base mod cannot declare any, since its installer, not
+ZAX, writes the install.
+
+```yaml
+needs.software:
+  - { name: "A FLAC DirectShow decoder", link: "https://example.com/flac" }
+```
+
+`needs.software` names what the mod needs that ZAX does not install, such as a decoder, with an optional `https`
+link. A part can carry the same list. ZAX shows it before the download, with each part's download size, and
+neither checks for it nor refuses the install without it.
 
 ## What the mod puts in `mods/`
 

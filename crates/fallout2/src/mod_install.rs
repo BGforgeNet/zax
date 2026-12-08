@@ -15,6 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use zax_core::config_io::ConfigFileContents;
 use zax_core::directories::backup_directory;
 use zax_core::hash::fnv1a;
 use zax_core::ini::IniDocument;
@@ -29,9 +30,10 @@ use zax_platform::{Error, Platform, Result};
 use crate::archive_preflight::{is_archiving_clutter, preflight_archive};
 use crate::case_lowering::{Listings, real_cased_path};
 use crate::install_lock::with_install_lock;
-use crate::manifest::{ModManifest, ModPart, ModType, may_write};
+use crate::manifest::{ModManifest, ModPart, ModType, SoftwareNeed, may_write, part_options};
 use crate::mod_asset::{AssetNaming, ModProgress, fetch_asset};
 use crate::mod_feed::{ModRelease, ReleaseAsset, held_orders, is_archive_name};
+use crate::mod_needs::{PlannedSetting, plan_settings};
 use crate::mod_parts::chosen_parts;
 use crate::mod_transaction::{
     ModTransaction, PinnedAsset, discard_transaction, mod_work_directory, read_transaction,
@@ -72,12 +74,79 @@ pub struct ModInstallPlan {
     pub order_lines: Vec<String>,
     /// The parts this plan installs, by id, empty for a mod without them. What the record keeps.
     pub parts: Option<Vec<String>>,
+    /// Settings the mod needs that ZAX sets once the files are in.
+    pub settings: Vec<PlannedSetting>,
     /// Recorded files the new release does not ship - an upgrade replaces, never overlays.
     pub removes: Vec<String>,
     /// What this plan resolved to, in one short string. The install re-plans - the directory may have
     /// moved on since the confirmation - and refuses when the answer no longer fingerprints the same,
     /// so what runs is what was agreed to rather than whatever the same button would resolve to now.
     pub fingerprint: String,
+}
+
+/// One part as the screen before the download shows it, chosen or not, so the choice is made knowing
+/// what each costs and needs.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../packages/ui/src/lib/bindings/")]
+#[serde(rename_all = "camelCase")]
+pub struct PartPreview {
+    pub id: String,
+    /// The asset's size as the mod index states it, absent where nothing stated one.
+    pub size: Option<u64>,
+    pub software: Vec<SoftwareNeed>,
+}
+
+/// What installing a release would download, need and change, read from the index and the game
+/// folder alone: it is shown before anything is downloaded.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../packages/ui/src/lib/bindings/")]
+#[serde(rename_all = "camelCase")]
+pub struct ModPreview {
+    /// The mod's own needs, whichever parts are chosen.
+    pub software: Vec<SoftwareNeed>,
+    /// Every part the release publishes; empty for a mod without parts.
+    pub parts: Vec<PartPreview>,
+    /// What the selection downloads, absent where a size is not stated.
+    pub download: Option<u64>,
+    /// What the install would set, as the confirmation after the download repeats it.
+    pub settings: Vec<PlannedSetting>,
+}
+
+/// The preview of installing these parts of a release, without downloading any of it.
+///
+/// # Errors
+///
+/// Refuses what planning the settings refuses.
+pub fn preview_mod_install(
+    release: &ModRelease,
+    selection: &[String],
+    contents: &ConfigFileContents,
+) -> Result<ModPreview> {
+    let manifest = &release.manifest;
+    let parts: Vec<PartPreview> = part_options(manifest)
+        .into_iter()
+        .filter_map(|part| {
+            release.parts.get(&part.id).map(|asset| PartPreview {
+                id: part.id.clone(),
+                size: asset.size,
+                software: part.needs_software.clone(),
+            })
+        })
+        .collect();
+    let download = if manifest.parts.is_some() {
+        selection
+            .iter()
+            .filter_map(|id| release.parts.get(id))
+            .try_fold(0_u64, |sum, asset| sum.checked_add(asset.size?))
+    } else {
+        release.archive.as_ref().and_then(|asset| asset.size)
+    };
+    Ok(ModPreview {
+        software: manifest.needs_software.clone(),
+        parts,
+        download,
+        settings: plan_settings(manifest, selection, contents)?,
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
@@ -216,6 +285,7 @@ fn fingerprint_of(
     order_lines: &[String],
     removes: &[String],
     parts: Option<&[String]>,
+    settings: &[PlannedSetting],
 ) -> String {
     let mut lines: Vec<String> = vec![
         release.manifest.version.clone(),
@@ -240,6 +310,7 @@ fn fingerprint_of(
     }
     lines.extend(order_lines.iter().map(|name| format!("+{name}")));
     lines.extend(removes.iter().map(|path| format!("-{path}")));
+    lines.extend(settings.iter().map(|one| format!("~{}={}", one.id, one.to)));
     fnv1a(&lines.join("\n"))
 }
 
@@ -329,6 +400,7 @@ pub fn plan_mod_install(
     install: &Install,
     release: &ModRelease,
     selection: &[String],
+    contents: &ConfigFileContents,
     options: &ModProgress<'_>,
 ) -> Result<ModInstallPlan> {
     let manifest = &release.manifest;
@@ -338,6 +410,13 @@ pub fn plan_mod_install(
     assert_usable(&record, &manifest.id)?;
     refuse_foreign_order(platform, install, &format!("installing {}", manifest.name))?;
     let payloads = payloads_for(release, selection)?;
+    // Ahead of the download as well: a setting the user has to change first is a refusal worth having
+    // before the transfer.
+    let chosen: Vec<String> = payloads
+        .iter()
+        .filter_map(|payload| payload.part.as_ref().map(|part| part.id.clone()))
+        .collect();
+    let settings = plan_settings(manifest, &chosen, contents)?;
     let work = mod_work_directory(platform, install, &manifest.id);
     let granted: Vec<&str> = manifest.grants.iter().map(String::as_str).collect();
 
@@ -521,11 +600,19 @@ pub fn plan_mod_install(
             .collect::<Vec<String>>()
     });
     Ok(ModInstallPlan {
-        fingerprint: fingerprint_of(release, &files, &order_lines, &removes, parts.as_deref()),
+        fingerprint: fingerprint_of(
+            release,
+            &files,
+            &order_lines,
+            &removes,
+            parts.as_deref(),
+            &settings,
+        ),
         files,
         order_lines,
         removes,
         parts,
+        settings,
     })
 }
 
@@ -1448,8 +1535,15 @@ mod tests {
     }
 
     fn planned(platform: &MemoryPlatform, release: &ModRelease) -> ModInstallPlan {
-        plan_mod_install(platform, &install(), release, &[], &ModProgress::default())
-            .expect("a plan")
+        plan_mod_install(
+            platform,
+            &install(),
+            release,
+            &[],
+            &ConfigFileContents::new(),
+            &ModProgress::default(),
+        )
+        .expect("a plan")
     }
 
     fn installed(platform: &MemoryPlatform, release: &ModRelease) -> ModInstallOutcome {
@@ -1507,6 +1601,7 @@ mod tests {
             &install(),
             &release,
             &[],
+            &ConfigFileContents::new(),
             &ModProgress::default(),
         )
         .expect_err("nothing to install");
@@ -1541,6 +1636,7 @@ mod tests {
             &install(),
             &release,
             &[],
+            &ConfigFileContents::new(),
             &ModProgress::default(),
         )
         .expect_err("a declared entry nothing carries");
@@ -1569,6 +1665,135 @@ mod tests {
         assert_eq!(
             planned(&platform, &release).fingerprint,
             planned(&platform, &release).fingerprint
+        );
+    }
+
+    fn ddraw(text: &str) -> ConfigFileContents {
+        ConfigFileContents::from([("ddraw.ini".to_owned(), Some(text.as_bytes().to_vec()))])
+    }
+
+    #[test]
+    fn a_needed_setting_is_planned_and_moves_the_fingerprint() {
+        let platform = platform(&[], &[("mods/ecco.dat", "new")], "payload");
+        let release = release_with(
+            &platform,
+            "needs.settings:\n  - { id: sfall.Sound.AllowDShowSound, is: [1] }\n",
+            "payload",
+        );
+        let plan_with = |text: &str| {
+            plan_mod_install(
+                &platform,
+                &install(),
+                &release,
+                &[],
+                &ddraw(text),
+                &ModProgress::default(),
+            )
+            .expect("a plan")
+        };
+        let off = plan_with("[Sound]\nAllowDShowSound=0\n");
+        let on = plan_with("[Sound]\nAllowDShowSound=1\n");
+        assert_eq!(
+            off.settings
+                .iter()
+                .map(|one| (one.id.as_str(), one.to.as_str()))
+                .collect::<Vec<_>>(),
+            [("sfall.Sound.AllowDShowSound", "1")]
+        );
+        assert!(on.settings.is_empty());
+        // Confirmed against one value, the install must not run against a file that moved since.
+        assert_ne!(off.fingerprint, on.fingerprint);
+    }
+
+    #[test]
+    fn a_setting_whose_file_the_folder_lacks_refuses_before_the_download() {
+        let platform = platform(&[], &[("mods/ecco.dat", "new")], "payload");
+        let release = release_with(
+            &platform,
+            "needs.settings:\n  - { id: sfall.Sound.AllowSoundForFloats, is: [1] }\n",
+            "payload",
+        );
+        let refused = plan_mod_install(
+            &platform,
+            &install(),
+            &release,
+            &[],
+            &ConfigFileContents::new(),
+            &ModProgress::default(),
+        )
+        .expect_err("a refusal")
+        .to_string();
+        assert!(refused.contains("no ddraw.ini"), "{refused}");
+        assert!(
+            platform
+                .fs()
+                .stat(&mod_work_directory(&platform, &install(), "ecco").join(ARCHIVE))
+                .expect("a stat")
+                .is_none(),
+            "nothing was downloaded"
+        );
+    }
+
+    #[test]
+    fn the_preview_states_sizes_needs_and_changes_without_downloading() {
+        let platform = platform(&[], &[("mods/ecco.dat", "new")], "payload");
+        let mut release = release_with(&platform, "", "payload");
+        let text = manifest_text("").replace(&format!("archive: {ARCHIVE}\n"), "")
+            + "part-groups:\n  - { id: pack, label: Pack, pick: one }\nparts:\n  - id: acm\n    group: pack\n    label: ACM\n    archive: acm.zip\n  - id: flac\n    group: pack\n    label: FLAC\n    archive: flac.zip\n    needs.settings:\n      - { id: sfall.Sound.AllowDShowSound, is: [1] }\n    needs.software:\n      - { name: A FLAC decoder, link: \"https://example.com/flac\" }\n";
+        release.manifest =
+            parse_manifest(text.as_bytes(), &ManifestDefaults::default()).expect("a manifest");
+        release.archive = None;
+        let sized = |name: &str, size: Option<u64>| ReleaseAsset {
+            name: name.to_owned(),
+            url: URL.to_owned(),
+            digest: None,
+            size,
+        };
+        release.parts = BTreeMap::from([
+            ("acm".to_owned(), sized("acm.zip", Some(300))),
+            ("flac".to_owned(), sized("flac.zip", Some(500))),
+        ]);
+        let off = ddraw("[Sound]\nAllowDShowSound=0\n");
+
+        let acm = preview_mod_install(&release, &["acm".to_owned()], &off).expect("a preview");
+        assert_eq!(acm.download, Some(300));
+        assert!(acm.settings.is_empty());
+        let sizes: Vec<(&str, Option<u64>)> = acm
+            .parts
+            .iter()
+            .map(|part| (part.id.as_str(), part.size))
+            .collect();
+        assert_eq!(
+            sizes,
+            [("acm", Some(300)), ("flac", Some(500))],
+            "every part, chosen or not"
+        );
+        assert_eq!(
+            acm.parts[1].software,
+            [SoftwareNeed {
+                name: "A FLAC decoder".to_owned(),
+                link: Some("https://example.com/flac".to_owned()),
+            }]
+        );
+
+        let flac = preview_mod_install(&release, &["flac".to_owned()], &off).expect("a preview");
+        assert_eq!(flac.download, Some(500));
+        let [setting] = flac.settings.as_slice() else {
+            panic!("one setting, got {:?}", flac.settings);
+        };
+        assert_eq!(
+            (setting.from.as_deref(), setting.to.as_str()),
+            (Some("0"), "1")
+        );
+
+        release
+            .parts
+            .insert("flac".to_owned(), sized("flac.zip", None));
+        let unstated =
+            preview_mod_install(&release, &["flac".to_owned()], &off).expect("a preview");
+        assert_eq!(
+            unstated.download, None,
+            "a size not stated is not counted as nothing"
         );
     }
 
@@ -1907,6 +2132,7 @@ mod tests {
             &install(),
             &release,
             &[],
+            &ConfigFileContents::new(),
             &ModProgress::default(),
         )
         .expect_err("a Fission order");
@@ -2301,8 +2527,15 @@ mod tests {
         // Installed anyway, the second mod's merge would read the first's file as the user's, and
         // removing it would delete a file the first one's record still lists.
         let (platform, other) = two_mods_sharing_a_file("");
-        let refused = plan_mod_install(&platform, &install(), &other, &[], &ModProgress::default())
-            .expect_err("a file EcCo owns");
+        let refused = plan_mod_install(
+            &platform,
+            &install(),
+            &other,
+            &[],
+            &ConfigFileContents::new(),
+            &ModProgress::default(),
+        )
+        .expect_err("a file EcCo owns");
         let text = refused.to_string();
         assert!(text.contains("mods/Shared.ini"), "{text}");
         assert!(text.contains("EcCo"), "{text}");

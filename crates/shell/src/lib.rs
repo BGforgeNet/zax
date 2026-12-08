@@ -58,6 +58,7 @@ macro_rules! zax_commands {
             commands::list_sfall_versions,
             commands::change_sfall,
             commands::read_mod_listing,
+            commands::preview_mod,
             commands::plan_mod,
             commands::install_mod,
             commands::mod_versions,

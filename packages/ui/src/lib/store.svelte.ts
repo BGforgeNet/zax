@@ -32,6 +32,7 @@ import type { LayoutFile } from "./bindings/LayoutFile";
 import type { Mod } from "./bindings/Mod";
 import type { ModListing } from "./bindings/ModListing";
 import type { ModOffer } from "./bindings/ModOffer";
+import type { ModPreview } from "./bindings/ModPreview";
 import type { ModSettingsGroup } from "./bindings/ModSettingsGroup";
 import type { OpenTarget } from "./bindings/OpenTarget";
 import type { OperationProgress } from "./bindings/OperationProgress";
@@ -255,8 +256,18 @@ class Store {
     /** The version this plan is for, which is the offer's unless the user picked another. */
     version: string;
   } | null>(null);
-  /** The chooser while it is open: the offer whose choice is being made, and what is ticked in it. */
-  modParts = $state<{ offer: ModOffer; chosen: readonly string[]; version?: string } | null>(null);
+  /**
+   * The screen before the download while it is open: the offer, what is ticked in it, and what that costs,
+   * needs and changes. `ask` is whether the parts are offered for choosing; without it the screen only shows the
+   * preview, for a choice carried over or a mod without parts.
+   */
+  modParts = $state<{
+    offer: ModOffer;
+    chosen: readonly string[];
+    version?: string;
+    ask: boolean;
+    preview: ModPreview | null;
+  } | null>(null);
   /** The folders a mod has to be pointed at before it can be planned, while that question is open. */
   modInputs = $state<{
     offer: ModOffer;
@@ -1173,11 +1184,22 @@ class Store {
   ): Promise<void> {
     if (!this.install) return;
     const carried = offer.choices?.carried;
+    const held = version !== undefined ? { version } : {};
     if (chosen === undefined && carried?.ask) {
-      this.modParts = { offer, chosen: carried.selection, ...(version !== undefined ? { version } : {}) };
+      this.modParts = { offer, chosen: carried.selection, ...held, ask: true, preview: null };
+      await this.refreshModPreview();
       return;
     }
     const parts = chosen ?? carried?.selection;
+    // Shown before the download whenever there is something to tell: a part that was chosen already passed
+    // this screen. A creating or base mod has no preview; its plan says what it costs.
+    if (chosen === undefined && offer.creates === null && offer.becomes === null) {
+      const preview = await this.previewOf(offer, parts ?? [], version);
+      if (preview && worthShowing(preview, parts ?? [])) {
+        this.modParts = { offer, chosen: parts ?? [], ...held, ask: false, preview };
+        return;
+      }
+    }
     // After the choice rather than before it: what a release publishes is its own question, and the folders on
     // this machine are asked for once that is settled.
     if (answers === undefined && offer.asks.length > 0) {
@@ -1252,6 +1274,27 @@ class Store {
     this.modInputs = null;
   }
 
+  /**
+   * What installing would download, need and change, or nothing where it cannot be read: the plan after it
+   * resolves the same release and settings before any download, so it reports the reason instead.
+   */
+  private async previewOf(offer: ModOffer, chosen: readonly string[], version?: string): Promise<ModPreview | null> {
+    try {
+      return await commands.previewMod(offer.id, chosen, version);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Reads the preview again for what is ticked now, unless the screen moved on meanwhile. */
+  private async refreshModPreview(): Promise<void> {
+    const held = this.modParts;
+    if (!held) return;
+    const preview = await this.previewOf(held.offer, held.chosen, held.version);
+    if (this.modParts?.offer.id !== held.offer.id || this.modParts.chosen !== held.chosen) return;
+    this.modParts = { ...this.modParts, preview };
+  }
+
   /** Ticks or unticks one part, by the rule that keeps a selection one the install would accept. */
   async setModPart(id: string, on: boolean): Promise<void> {
     const held = this.modParts;
@@ -1261,6 +1304,7 @@ class Store {
     // The dialog may have closed while the answer was on its way.
     if (this.modParts?.offer.id !== held.offer.id) return;
     this.modParts = { ...this.modParts, chosen };
+    await this.refreshModPreview();
   }
 
   /** The chosen parts go on to the plan, which is the confirmation proper. */
@@ -1594,3 +1638,12 @@ class Store {
 }
 
 export const store = new Store();
+
+/** Whether the screen before the download has anything to tell for these parts beyond what the plan repeats. */
+function worthShowing(preview: ModPreview, chosen: readonly string[]): boolean {
+  return (
+    preview.settings.length > 0 ||
+    preview.software.length > 0 ||
+    preview.parts.some((part) => chosen.includes(part.id) && part.software.length > 0)
+  );
+}

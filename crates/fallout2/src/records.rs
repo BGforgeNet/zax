@@ -25,6 +25,7 @@ use crate::manifest::{
     may_write, parse_held_manifest,
 };
 use crate::mod_created::created_install_path;
+use crate::mod_needs::FlippedSetting;
 
 /// Bumped when the meaning of a field changes - the same rule the manifest's `spec` carries, and read
 /// as the same kind of floor: a record stating a later format is one this version may read but must
@@ -137,6 +138,9 @@ pub struct InstallRecord {
     /// moved since, so its value is the one to carry to the rest. Losing it degrades to preferring
     /// the setting's own address, not to losing the setting.
     pub written: BTreeMap<String, String>,
+    /// Values ZAX set because a mod needed them, by setting id, with what each replaced. Held by the
+    /// install rather than by one mod, so a value two mods need goes back only once neither does.
+    pub flipped: BTreeMap<String, FlippedSetting>,
     /// Entries this version could not read. Carried through every rewrite and touched by nothing
     /// else.
     pub opaque: Vec<OpaqueMod>,
@@ -405,6 +409,31 @@ fn read_written(entry: Option<&Yaml>) -> BTreeMap<String, String> {
     out
 }
 
+/// The values ZAX set on a mod's word. A malformed entry is dropped, as a base is: what it costs is
+/// putting one value back on removal, where a refused record costs the knowledge of what is installed.
+fn read_flipped(entry: Option<&Yaml>) -> BTreeMap<String, FlippedSetting> {
+    let mut out = BTreeMap::new();
+    let Some(hash) = entry.and_then(Yaml::as_hash) else {
+        return out;
+    };
+    for (id, value) in hash {
+        let (Some(id), Some(fields)) = (as_text(Some(id)), value.as_hash()) else {
+            continue;
+        };
+        let Some(to) = as_text(field(fields, "to")) else {
+            continue;
+        };
+        out.insert(
+            id,
+            FlippedSetting {
+                from: as_text(field(fields, "from")),
+                to,
+            },
+        );
+    }
+    out
+}
+
 /// One recorded engine, or `None` when the entry is not one this version can read.
 fn read_engine(entry: &Yaml) -> Option<InstalledEngine> {
     let fields = entry.as_hash()?;
@@ -509,6 +538,7 @@ pub fn load_record(platform: &dyn Platform, install_path: &str) -> Result<Instal
         mods,
         engines,
         written: read_written(field(fields, "written")),
+        flipped: read_flipped(field(fields, "flipped")),
         opaque,
         later_format,
     })
@@ -601,6 +631,7 @@ pub fn save_record(platform: &dyn Platform, record: &InstallRecord) -> Result<()
         && record.opaque.is_empty()
         && record.engines.is_empty()
         && record.written.is_empty()
+        && record.flipped.is_empty()
     {
         return platform.fs().remove(&at);
     }
@@ -623,6 +654,18 @@ pub fn save_record(platform: &dyn Platform, record: &InstallRecord) -> Result<()
             written.insert(yaml_text(address), yaml_text(value));
         }
         root.insert(yaml_text("written"), Yaml::Hash(written));
+    }
+    if !record.flipped.is_empty() {
+        let mut flipped = yaml_rust2::yaml::Hash::new();
+        for (id, held) in &record.flipped {
+            let mut fields = yaml_rust2::yaml::Hash::new();
+            if let Some(from) = &held.from {
+                fields.insert(yaml_text("from"), yaml_text(from));
+            }
+            fields.insert(yaml_text("to"), yaml_text(&held.to));
+            flipped.insert(yaml_text(id), Yaml::Hash(fields));
+        }
+        root.insert(yaml_text("flipped"), Yaml::Hash(flipped));
     }
 
     let mut out = String::new();
@@ -1007,6 +1050,37 @@ mod tests {
         assert_eq!(
             record.written.get("ddraw.ini|Misc|A").map(String::as_str),
             Some("1")
+        );
+    }
+
+    #[test]
+    fn a_flipped_value_round_trips_with_what_it_replaced() {
+        let platform = MemoryPlatform::default();
+        let record = InstallRecord {
+            path: INSTALL.to_owned(),
+            mods: vec![a_mod("ecco")],
+            flipped: Map::from([
+                (
+                    "sfall.Sound.AllowDShowSound".to_owned(),
+                    FlippedSetting {
+                        from: Some("0".to_owned()),
+                        to: "1".to_owned(),
+                    },
+                ),
+                (
+                    "sfall.Misc.Absent".to_owned(),
+                    FlippedSetting {
+                        from: None,
+                        to: "1".to_owned(),
+                    },
+                ),
+            ]),
+            ..InstallRecord::default()
+        };
+        save_record(&platform, &record).expect("save");
+        assert_eq!(
+            load_record(&platform, INSTALL).expect("load").flipped,
+            record.flipped
         );
     }
 

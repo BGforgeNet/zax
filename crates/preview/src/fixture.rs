@@ -340,6 +340,7 @@ fn seed_record(platform: &MemoryPlatform) -> Result<()> {
                 pinned: false,
             }],
             written: BTreeMap::new(),
+            flipped: BTreeMap::new(),
             opaque: Vec::new(),
             later_format: None,
         },

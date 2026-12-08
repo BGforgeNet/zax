@@ -26,6 +26,7 @@ import type { InstallPlan } from "./bindings/InstallPlan";
 import type { InstallReport } from "./bindings/InstallReport";
 import type { ModInstallRequest } from "./bindings/ModInstallRequest";
 import type { ModPart } from "./bindings/ModPart";
+import type { ModPreview } from "./bindings/ModPreview";
 import type { OpenTarget } from "./bindings/OpenTarget";
 import type { OrderEdit } from "./bindings/OrderEdit";
 import type { OrderSwap } from "./bindings/OrderSwap";
@@ -70,6 +71,7 @@ export const COMMANDS = [
   "list_sfall_versions",
   "change_sfall",
   "read_mod_listing",
+  "preview_mod",
   "plan_mod",
   "install_mod",
   "mod_versions",
@@ -126,6 +128,8 @@ export const commands = {
   changeSfall: async (version: string | null): Promise<Answered<SfallUpdate>> => invoke("change_sfall", { version }),
 
   readModListing: async (refresh: boolean): Promise<AppView> => invoke("read_mod_listing", { refresh }),
+  previewMod: async (modId: string, choices?: readonly string[], version?: string): Promise<ModPreview | null> =>
+    invoke("preview_mod", { modId, choices, version }),
   planMod: async (
     modId: string,
     choices?: readonly string[],

@@ -35,6 +35,11 @@ may name one other part it `needs`, in any group, and is not offered while that 
 options are shown in the order the manifest declares them, and a group no part is in refuses the manifest
 rather than drawing a heading over nothing.
 
+A part may also carry `needs.settings` and `needs.software`, the lists [Fields](fields.md) describes, for what
+only that part needs: HQ music's lossless packs play only with sfall's `AllowDShowSound` on, its FLAC and WavPack
+packs also need a DirectShow decoder, and its ACM packs need neither. The choice shows each part's download size
+and needs before anything is downloaded.
+
 **A part id is as permanent as the mod's.** The install records which parts were chosen, and the next release is
 matched against that record by id: a renamed part reads as one part removed and another added, so the user loses
 the choice they made. A part the release stops offering is dropped, with the upgrade saying so; a part newly

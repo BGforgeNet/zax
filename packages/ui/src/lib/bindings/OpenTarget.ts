@@ -7,4 +7,4 @@ import type { OwnDirectory } from "./OwnDirectory";
  * asked for by naming which page of which mod, never by handing over the address, so what is opened is
  * always something ZAX itself read rather than something a caller supplied.
  */
-export type OpenTarget = { "what": "own", directory: OwnDirectory, } | { "what": "log" } | { "what": "download" } | { "what": "mod", id: string, page: ModPage, };
+export type OpenTarget = { "what": "own", directory: OwnDirectory, } | { "what": "log" } | { "what": "download" } | { "what": "mod", id: string, page: ModPage, } | { "what": "software", id: string, part: string | null, at: number, };

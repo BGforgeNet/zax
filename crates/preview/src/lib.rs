@@ -289,6 +289,11 @@ impl Preview {
             "read_mod_listing" => {
                 answered(backend.read_mod_listing(needed(held.refresh, "refresh")?))
             }
+            "preview_mod" => answered(backend.preview_selected_mod(
+                &needed(held.mod_id, "modId")?,
+                &held.choices.unwrap_or_default(),
+                held.version.as_deref(),
+            )),
             "plan_mod" => answered(backend.plan_selected_mod(
                 &needed(held.mod_id, "modId")?,
                 &held.choices.unwrap_or_default(),
@@ -377,6 +382,7 @@ pub const PREVIEW_COMMANDS: &[&str] = &[
     "list_sfall_versions",
     "change_sfall",
     "read_mod_listing",
+    "preview_mod",
     "plan_mod",
     "install_mod",
     "mod_versions",
