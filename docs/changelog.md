@@ -1,5 +1,11 @@
 # Changelog
 
+### Unreleased
+
+A part's help can now link to what the part needs: each `https` address in it opens in the browser. The screen
+before the download shows the help of each part an upgrade keeps, where it listed software needs before. The
+manifest field `needs.software` is gone: state such needs in the part's `help` instead.
+
 ### 0.8.3
 
 Before anything is downloaded, installing a mod now shows what it will change and what it needs:

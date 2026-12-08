@@ -67,15 +67,13 @@ fn each_need_is_listed_as_the_user_sees_it() {
                 needs.settings:\n  - { id: sfall.Sound.AllowSoundForFloats, is: [1] }\n\
                 part-groups:\n  - { id: pack, label: Pack, pick: one }\nparts:\n  - id: wav\n    \
                 group: pack\n    label: WAV\n    archive: wav.zip\n    needs.settings:\n      \
-                - { id: sfall.Sound.AllowDShowSound, is: [1] }\n    \
-                needs.software:\n      - { name: A FLAC decoder, link: \"https://example.com/flac\" }\n";
+                - { id: sfall.Sound.AllowDShowSound, is: [1] }\n";
     let lines = describe_manifest(text.as_bytes()).expect("accepted");
     assert_eq!(
         lines[2..],
         [
             "  needs sfall.Sound.AllowSoundForFloats = 1 (ZAX sets it on install)",
             "  part wav needs sfall.Sound.AllowDShowSound = 1 (ZAX sets it on install)",
-            "  part wav needs A FLAC decoder (shown before the download, https://example.com/flac)",
         ]
     );
 }

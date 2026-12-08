@@ -35,10 +35,12 @@ may name one other part it `needs`, in any group, and is not offered while that 
 options are shown in the order the manifest declares them, and a group no part is in refuses the manifest
 rather than drawing a heading over nothing.
 
-A part may also carry `needs.settings` and `needs.software`, the lists [Fields](fields.md) describes, for what
-only that part needs: HQ music's lossless packs play only with sfall's `AllowDShowSound` on, its FLAC and WavPack
-packs also need a DirectShow decoder, and its ACM packs need neither. The choice shows each part's download size
-and needs before anything is downloaded.
+A part may also carry `needs.settings`, the list [Fields](fields.md) describes, for what only that part needs:
+HQ music's lossless packs play only with sfall's `AllowDShowSound` on, and its ACM packs do not. What a part needs
+that ZAX does not install goes in its `help`, as free text: HQ music's FLAC and WavPack packs name the DirectShow
+decoder each needs there. Each `https` address in `help` is drawn as a link; other text, other addresses included,
+stays as written. The choice shows each part's help and download size before anything is downloaded, and so does
+the screen shown instead when an upgrade keeps the recorded choice of parts.
 
 **A part id is as permanent as the mod's.** The install records which parts were chosen, and the next release is
 matched against that record by id: a renamed part reads as one part removed and another added, so the user loses

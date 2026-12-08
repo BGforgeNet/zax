@@ -918,18 +918,27 @@ describe("the parts dialog", () => {
     from: "0",
     to: "1",
   };
-  const decoder = { name: "A FLAC decoder", link: "https://example.com/flac" };
+  const codec = "Needs a FLAC decoder, https://example.com/flac. Not http://example.com/plain.";
+  const decoding = () =>
+    choice({
+      groups: [
+        {
+          label: "Content",
+          pick: "any",
+          options: [part("core", "Core files"), part("extra", "Extra maps", { help: codec })],
+        },
+      ],
+    });
 
-  test("shows each part's size and needs, and what the choice changes, before the download", () => {
+  test("shows each part's size and help, and what the choice changes, before the download", () => {
     store.modParts = {
-      offer: offer({ choices: choice() }),
+      offer: offer({ choices: decoding() }),
       chosen: ["core"],
       ask: true,
       preview: {
-        software: [],
         parts: [
-          { id: "core", size: 3 * 1024 * 1024, software: [] },
-          { id: "extra", size: 512 * 1024, software: [decoder] },
+          { id: "core", size: 3 * 1024 * 1024 },
+          { id: "extra", size: 512 * 1024 },
         ],
         download: 3 * 1024 * 1024,
         settings: [flip],
@@ -938,35 +947,40 @@ describe("the parts dialog", () => {
     const text = view().text();
     expect(text).toContain("3.0 MB");
     expect(text).toContain("512 KB");
-    expect(text).toContain("Needs A FLAC decoder: https://example.com/flac");
+    expect(text).toContain(codec);
     expect(text).toContain("Allow DirectShow sound: ddraw.ini [Sound] AllowDShowSound 0 to 1");
     expect(text).toContain("Download: 3.0 MB");
   });
 
-  test("opens a needed program's link by its place in the manifest, not by its address", () => {
+  test("opens a help address by its place in the part's help, not by the address", () => {
     const open = vi.spyOn(store, "open").mockResolvedValue();
-    store.modParts = {
-      offer: offer({ choices: choice() }),
-      chosen: ["core"],
-      ask: true,
-      preview: { software: [], parts: [{ id: "extra", size: 1, software: [decoder] }], download: 1, settings: [] },
-    } as never;
+    store.modParts = { offer: offer({ choices: decoding() }), chosen: ["core"], ask: true, preview: null } as never;
     view().control("https://example.com/flac").click();
-    expect(open).toHaveBeenCalledWith({ what: "software", id: "fo2tweaks", part: "extra", at: 0 });
+    expect(open).toHaveBeenCalledWith({ what: "help", id: "fo2tweaks", part: "extra", at: 0 });
   });
 
-  test("without a choice to make, shows only what the install needs and changes", () => {
+  test("leaves an address that is not https as text", () => {
+    store.modParts = { offer: offer({ choices: decoding() }), chosen: ["core"], ask: true, preview: null } as never;
+    const drawn = view();
+    expect(drawn.all(".part button.link").map((one) => one.textContent)).toEqual(["https://example.com/flac"]);
+    expect(drawn.text()).toContain("Not http://example.com/plain.");
+  });
+
+  test("without a choice to make, shows the chosen parts' help and what the install changes", () => {
+    const open = vi.spyOn(store, "open").mockResolvedValue();
     store.modParts = {
-      offer: offer({ choices: choice() }),
-      chosen: ["core"],
+      offer: offer({ choices: decoding() }),
+      chosen: ["core", "extra"],
       ask: false,
-      preview: { software: [decoder], parts: [], download: 1024 * 1024, settings: [flip] },
+      preview: { parts: [], download: 1024 * 1024, settings: [flip] },
     } as never;
     const drawn = view();
     expect(drawn.all("fieldset").length).toBe(0);
     expect(drawn.text()).toContain("Before downloading FO2tweaks");
-    expect(drawn.text()).toContain("Needs A FLAC decoder");
+    expect(drawn.text()).toContain(codec);
     expect(drawn.text()).toContain("AllowDShowSound 0 to 1");
+    drawn.control("https://example.com/flac").click();
+    expect(open).toHaveBeenCalledWith({ what: "help", id: "fo2tweaks", part: "extra", at: 0 });
   });
 
   test("holds Continue when nothing is ticked, since that installs nothing", () => {

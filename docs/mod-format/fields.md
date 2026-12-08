@@ -24,7 +24,6 @@ last part is a name you choose, as in `settings.sections.main`, is one field per
 | `needs.game`                   | no                 | The game types it installs on; see below. Absent means any.                            |
 | `needs.sfall`                  | no                 | The lowest sfall version it works with, read as "this or newer".                       |
 | `needs.settings`               | no                 | ZAX settings it does not work without, each `{ id, is }`; see below.                   |
-| `needs.software`               | no                 | Software it does not work without, each `{ name, link }`; see below.                   |
 | `entries`                      | no                 | What the mod puts in `mods/`, as the loader names them; see below. Default: derived.   |
 | `order.overrides`              | no                 | Entries its files win over, as entries rather than ids; see below.                     |
 | `order.overridden-by`          | no                 | Entries that win over its files.                                                       |
@@ -98,15 +97,6 @@ stays as ZAX wrote it. A game folder without the setting's file refuses the inst
 A value the setting cannot hold, a value other than the one ZAX keeps a managed setting at, or a setting this
 version's catalog does not carry refuses the manifest; a base mod cannot declare any, since its installer, not
 ZAX, writes the install.
-
-```yaml
-needs.software:
-  - { name: "A FLAC DirectShow decoder", link: "https://example.com/flac" }
-```
-
-`needs.software` names what the mod needs that ZAX does not install, such as a decoder, with an optional `https`
-link. A part can carry the same list. ZAX shows it before the download, with each part's download size, and
-neither checks for it nor refuses the install without it.
 
 ## What the mod puts in `mods/`
 

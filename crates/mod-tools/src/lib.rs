@@ -6,8 +6,7 @@
 use std::collections::BTreeMap;
 
 use zax_fallout2::manifest::{
-    ManifestDefaults, ModManifest, ModType, Pick, SettingNeed, SoftwareNeed, parse_manifest,
-    part_options,
+    ManifestDefaults, ModManifest, ModType, Pick, SettingNeed, parse_manifest, part_options,
 };
 use zax_fallout2::mod_ini::{IniMatch, check_mod_ini, generate_mod_ini};
 
@@ -77,32 +76,17 @@ pub fn describe_manifest(bytes: &[u8]) -> Result<Vec<String>, String> {
     }
 
     // What the user is shown before the download, so the author sees it as they will.
-    let mut needs: Vec<(Option<&str>, &[SettingNeed], &[SoftwareNeed])> =
-        vec![(None, &manifest.needs_settings, &manifest.needs_software)];
+    let mut needs: Vec<(Option<&str>, &[SettingNeed])> = vec![(None, &manifest.needs_settings)];
     for part in part_options(&manifest) {
-        needs.push((
-            Some(part.id.as_str()),
-            &part.needs_settings,
-            &part.needs_software,
-        ));
+        needs.push((Some(part.id.as_str()), &part.needs_settings));
     }
-    for (part, settings, software) in needs {
+    for (part, settings) in needs {
         let who = part.map_or_else(String::new, |id| format!("part {id} "));
         for need in settings {
             lines.push(format!(
                 "  {who}needs {} = {} (ZAX sets it on install)",
                 need.id,
                 need.values.join(" or ")
-            ));
-        }
-        for need in software {
-            let link = need
-                .link
-                .as_deref()
-                .map_or_else(String::new, |link| format!(", {link}"));
-            lines.push(format!(
-                "  {who}needs {} (shown before the download{link})",
-                need.name
             ));
         }
     }

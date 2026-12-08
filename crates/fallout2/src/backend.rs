@@ -47,7 +47,7 @@ use crate::files::CONFIG_FILES;
 use crate::hires::installed_hires_version;
 use crate::install_lock::still_running;
 use crate::launch::{game_program, plan_launch};
-use crate::manifest::{DroppedSetting, ModSetting, may_write, part_options};
+use crate::manifest::{DroppedSetting, ModSetting, help_links, may_write, part_options};
 use crate::mod_asset::ModProgress;
 use crate::mod_base::{BaseInstallOutcome, BaseInstallPlan, apply_base_install, plan_base_install};
 use crate::mod_create::{
@@ -142,10 +142,10 @@ pub enum OpenTarget {
         id: String,
         page: ModPage,
     },
-    /// The link of a mod's `needs.software` entry: its `at`th, of the part named or of the mod itself.
-    Software {
+    /// The `at`th `https` address in the `help` of a mod's part.
+    Help {
         id: String,
-        part: Option<String>,
+        part: String,
         at: usize,
     },
 }
@@ -1479,22 +1479,19 @@ impl Backend {
                 };
                 self.platform().process().open(Path::new(&url))
             }
-            OpenTarget::Software { id, part, at } => {
+            OpenTarget::Help { id, part, at } => {
                 let held = self
                     .feeds_held()
                     .releases
                     .into_iter()
                     .find(|one| one.manifest.id == *id);
                 let url = held.and_then(|one| {
-                    let needs = match part {
-                        None => one.manifest.needs_software,
-                        Some(part) => part_options(&one.manifest)
-                            .into_iter()
-                            .find(|option| option.id == *part)?
-                            .needs_software
-                            .clone(),
-                    };
-                    needs.into_iter().nth(*at)?.link
+                    let help = part_options(&one.manifest)
+                        .into_iter()
+                        .find(|option| option.id == *part)?
+                        .help
+                        .clone()?;
+                    help_links(&help).get(*at).map(|link| (*link).to_owned())
                 });
                 let Some(url) = url else {
                     return Err(Error::Unsupported(format!("{id} publishes no such link.")));
@@ -1848,6 +1845,53 @@ mod tests {
             })
             .expect_err("no held release");
         assert!(format!("{err}").contains("No forum is published"), "{err}");
+    }
+
+    #[test]
+    fn a_help_link_is_opened_by_its_place_in_the_held_manifest() {
+        let (backend, platform) = backend_with(&[]);
+        let text = "spec: 1\nid: ecco\nname: EcCo\nversion: 1.0\ngame: fallout2\n\
+                    part-groups:\n  - { id: pack, label: Pack, pick: one }\nparts:\n  - id: flac\n    \
+                    group: pack\n    label: FLAC\n    archive: flac.zip\n    \
+                    help: \"Needs a decoder, http://plain.example or https://one.example/a, then https://two.example.\"\n";
+        let manifest = crate::manifest::parse_manifest(
+            text.as_bytes(),
+            &crate::manifest::ManifestDefaults::default(),
+        )
+        .expect("a manifest");
+        *backend.feeds.lock().expect("an unpoisoned lock") = Some(ModFeeds {
+            listing: ModFeedListing::default(),
+            releases: vec![ModRelease {
+                manifest,
+                manifest_text: text.to_owned(),
+                archive: None,
+                parts: BTreeMap::new(),
+                installer: None,
+                installer_route: None,
+                line: None,
+                rank: 0,
+                ranks: BTreeMap::new(),
+            }],
+            index: None,
+        });
+        let help = |part: &str, at: usize| OpenTarget::Help {
+            id: "ecco".to_owned(),
+            part: part.to_owned(),
+            at,
+        };
+        backend.open(&help("flac", 1)).expect("an open");
+        // The memory host normalizes what it records as a path, so the host name is what tells.
+        let opened = platform.records().opened;
+        assert_eq!(opened.len(), 1);
+        assert!(
+            opened[0].ends_with("two.example"),
+            "the second https address, the http one being no link: {opened:?}"
+        );
+        for missing in [help("flac", 2), help("wav", 0)] {
+            let err = backend.open(&missing).expect_err("no such link");
+            assert!(format!("{err}").contains("no such link"), "{err}");
+        }
+        assert_eq!(platform.records().opened.len(), 1);
     }
 
     /// One record holding a mod whose schema names a file of its own.

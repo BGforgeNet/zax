@@ -30,7 +30,7 @@ use zax_platform::{Error, Platform, Result};
 use crate::archive_preflight::{is_archiving_clutter, preflight_archive};
 use crate::case_lowering::{Listings, real_cased_path};
 use crate::install_lock::with_install_lock;
-use crate::manifest::{ModManifest, ModPart, ModType, SoftwareNeed, may_write, part_options};
+use crate::manifest::{ModManifest, ModPart, ModType, may_write, part_options};
 use crate::mod_asset::{AssetNaming, ModProgress, fetch_asset};
 use crate::mod_feed::{ModRelease, ReleaseAsset, held_orders, is_archive_name};
 use crate::mod_needs::{PlannedSetting, plan_settings};
@@ -85,7 +85,7 @@ pub struct ModInstallPlan {
 }
 
 /// One part as the screen before the download shows it, chosen or not, so the choice is made knowing
-/// what each costs and needs.
+/// what each costs.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../packages/ui/src/lib/bindings/")]
 #[serde(rename_all = "camelCase")]
@@ -93,7 +93,6 @@ pub struct PartPreview {
     pub id: String,
     /// The asset's size as the mod index states it, absent where nothing stated one.
     pub size: Option<u64>,
-    pub software: Vec<SoftwareNeed>,
 }
 
 /// What installing a release would download, need and change, read from the index and the game
@@ -102,8 +101,6 @@ pub struct PartPreview {
 #[ts(export, export_to = "../../../packages/ui/src/lib/bindings/")]
 #[serde(rename_all = "camelCase")]
 pub struct ModPreview {
-    /// The mod's own needs, whichever parts are chosen.
-    pub software: Vec<SoftwareNeed>,
     /// Every part the release publishes; empty for a mod without parts.
     pub parts: Vec<PartPreview>,
     /// What the selection downloads, absent where a size is not stated.
@@ -129,7 +126,6 @@ pub fn preview_mod_install(
             release.parts.get(&part.id).map(|asset| PartPreview {
                 id: part.id.clone(),
                 size: asset.size,
-                software: part.needs_software.clone(),
             })
         })
         .collect();
@@ -142,7 +138,6 @@ pub fn preview_mod_install(
         release.archive.as_ref().and_then(|asset| asset.size)
     };
     Ok(ModPreview {
-        software: manifest.needs_software.clone(),
         parts,
         download,
         settings: plan_settings(manifest, selection, contents)?,
@@ -1739,7 +1734,7 @@ mod tests {
         let platform = platform(&[], &[("mods/ecco.dat", "new")], "payload");
         let mut release = release_with(&platform, "", "payload");
         let text = manifest_text("").replace(&format!("archive: {ARCHIVE}\n"), "")
-            + "part-groups:\n  - { id: pack, label: Pack, pick: one }\nparts:\n  - id: acm\n    group: pack\n    label: ACM\n    archive: acm.zip\n  - id: flac\n    group: pack\n    label: FLAC\n    archive: flac.zip\n    needs.settings:\n      - { id: sfall.Sound.AllowDShowSound, is: [1] }\n    needs.software:\n      - { name: A FLAC decoder, link: \"https://example.com/flac\" }\n";
+            + "part-groups:\n  - { id: pack, label: Pack, pick: one }\nparts:\n  - id: acm\n    group: pack\n    label: ACM\n    archive: acm.zip\n  - id: flac\n    group: pack\n    label: FLAC\n    archive: flac.zip\n    needs.settings:\n      - { id: sfall.Sound.AllowDShowSound, is: [1] }\n";
         release.manifest =
             parse_manifest(text.as_bytes(), &ManifestDefaults::default()).expect("a manifest");
         release.archive = None;
@@ -1767,13 +1762,6 @@ mod tests {
             sizes,
             [("acm", Some(300)), ("flac", Some(500))],
             "every part, chosen or not"
-        );
-        assert_eq!(
-            acm.parts[1].software,
-            [SoftwareNeed {
-                name: "A FLAC decoder".to_owned(),
-                link: Some("https://example.com/flac".to_owned()),
-            }]
         );
 
         let flac = preview_mod_install(&release, &["flac".to_owned()], &off).expect("a preview");

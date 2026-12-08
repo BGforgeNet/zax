@@ -1195,7 +1195,7 @@ class Store {
     // this screen. A creating or base mod has no preview; its plan says what it costs.
     if (chosen === undefined && offer.creates === null && offer.becomes === null) {
       const preview = await this.previewOf(offer, parts ?? [], version);
-      if (preview && worthShowing(preview, parts ?? [])) {
+      if (preview && worthShowing(preview, offer, parts ?? [])) {
         this.modParts = { offer, chosen: parts ?? [], ...held, ask: false, preview };
         return;
       }
@@ -1640,10 +1640,10 @@ class Store {
 export const store = new Store();
 
 /** Whether the screen before the download has anything to tell for these parts beyond what the plan repeats. */
-function worthShowing(preview: ModPreview, chosen: readonly string[]): boolean {
-  return (
-    preview.settings.length > 0 ||
-    preview.software.length > 0 ||
-    preview.parts.some((part) => chosen.includes(part.id) && part.software.length > 0)
-  );
+function worthShowing(preview: ModPreview, offer: ModOffer, chosen: readonly string[]): boolean {
+  // A chosen part's help is where its author states what it needs that ZAX does not install.
+  const helped = (offer.choices?.groups ?? [])
+    .flatMap((group) => group.options)
+    .some((part) => chosen.includes(part.id) && part.help !== null);
+  return preview.settings.length > 0 || helped;
 }

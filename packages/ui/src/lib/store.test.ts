@@ -356,9 +356,7 @@ describe("a mod flow", () => {
   };
 
   test("shows what an install changes before the download, and plans only once that is confirmed", async () => {
-    const preview = vi
-      .spyOn(commands, "previewMod")
-      .mockResolvedValue({ software: [], parts: [], download: 9, settings: [flip] });
+    const preview = vi.spyOn(commands, "previewMod").mockResolvedValue({ parts: [], download: 9, settings: [flip] });
     const plan = vi.spyOn(commands, "planMod").mockRejectedValue(new Error("the preview reaches no feed"));
     await store.prepareMod(withParts(false, ["head", "joey"]));
     expect(preview).toHaveBeenCalledWith("fo2tweaks", ["head", "joey"], undefined);
@@ -371,20 +369,33 @@ describe("a mod flow", () => {
   });
 
   test("goes straight to the plan when the preview has nothing to tell", async () => {
-    vi.spyOn(commands, "previewMod").mockResolvedValue({ software: [], parts: [], download: 9, settings: [] });
+    vi.spyOn(commands, "previewMod").mockResolvedValue({ parts: [], download: 9, settings: [] });
     const plan = vi.spyOn(commands, "planMod").mockRejectedValue(new Error("the preview reaches no feed"));
     await store.prepareMod(offer());
     expect(store.modParts).toBeNull();
     expect(plan).toHaveBeenCalledWith("fo2tweaks", undefined, undefined, undefined);
   });
 
+  test("stops before the download when a carried part has help, since that is where it states its needs", async () => {
+    vi.spyOn(commands, "previewMod").mockResolvedValue({ parts: [], download: 9, settings: [] });
+    const plan = vi.spyOn(commands, "planMod").mockRejectedValue(new Error("the preview reaches no feed"));
+    const helped = withParts(false, ["head"]);
+    helped.choices!.groups[0]!.options[0]!.help = "Needs a decoder, https://example.com/decoder";
+    await store.prepareMod(helped);
+    expect(store.modParts?.ask).toBe(false);
+    expect(store.modParts?.chosen).toEqual(["head"]);
+    expect(plan, "nothing is downloaded before the screen is confirmed").not.toHaveBeenCalled();
+
+    store.modParts = null;
+    await store.prepareMod(withParts(false, ["head"]));
+    expect(store.modParts, "a part without help has nothing to tell").toBeNull();
+  });
+
   test("reads the preview again for each choice of parts", async () => {
-    const preview = vi
-      .spyOn(commands, "previewMod")
-      .mockResolvedValue({ software: [], parts: [], download: 0, settings: [] });
+    const preview = vi.spyOn(commands, "previewMod").mockResolvedValue({ parts: [], download: 0, settings: [] });
     await store.prepareMod(withParts(true));
     expect(preview).toHaveBeenLastCalledWith("fo2tweaks", [], undefined);
-    preview.mockResolvedValue({ software: [], parts: [], download: 9, settings: [flip] });
+    preview.mockResolvedValue({ parts: [], download: 9, settings: [flip] });
     await store.setModPart("head", true);
     expect(preview).toHaveBeenLastCalledWith("fo2tweaks", ["head"], undefined);
     expect(store.modParts?.preview?.settings).toEqual([flip]);

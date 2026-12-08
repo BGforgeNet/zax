@@ -1,0 +1,13 @@
+[
+  { "help": "Played by the game's own decoder, so it needs no codec.", "links": [] },
+  {
+    "help": "Needs the FLAC DirectShow filter, https://www.xiph.org/dshow/",
+    "links": ["https://www.xiph.org/dshow/"]
+  },
+  {
+    "help": "Get it at https://example.com/a?b=c#d. Or (https://example.org/x), then https://example.net!",
+    "links": ["https://example.com/a?b=c#d", "https://example.org/x", "https://example.net"]
+  },
+  { "help": "Not these: http://example.com, ftp://example.com, https:// and https://.", "links": [] },
+  { "help": "Two lines:\nhttps://one.example\thttps://two.example", "links": ["https://one.example", "https://two.example"] }
+]

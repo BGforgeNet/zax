@@ -27,5 +27,8 @@ manifest format takes, each with a `.json` sibling holding what it must parse to
 format's append-only promise a test - a change that alters what an already-published manifest means fails one
 of them. Their quoting and flow style are part of what is pinned, so leave both alone.
 
+`help-links.json` is the cases a part's `help` is cut into links by. The backend opens the link at a position and
+the interface draws the links, each by its own code, and both are held to these cases.
+
 The rest are plain text configuration files, not game assets. Keep them byte-for-byte as they came off a real
 install - the round-trip tests assert exact reproduction.

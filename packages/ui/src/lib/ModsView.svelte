@@ -3,10 +3,11 @@
   import type { ModOffer } from "./bindings/ModOffer";
   import type { PartPreview } from "./bindings/PartPreview";
   import type { PlannedSetting } from "./bindings/PlannedSetting";
-  import type { SoftwareNeed } from "./bindings/SoftwareNeed";
+  import type { ModPart } from "./bindings/ModPart";
   import type { ModSettingsGroup } from "./bindings/ModSettingsGroup";
   import Dialog from "./Dialog.svelte";
   import EngineCaution from "./EngineCaution.svelte";
+  import { helpSpans } from "./help.js";
   import SettingRow from "./SettingRow.svelte";
   import { isPreview } from "./invoke.js";
   import { MOD_ICON } from "./icons.js";
@@ -183,10 +184,13 @@
   const megabytes = (bytes: number): string =>
     bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
+  function partNamed(offer: ModOffer, id: string): ModPart | undefined {
+    return (offer.choices?.groups ?? []).flatMap((group) => group.options).find((part) => part.id === id);
+  }
+
   /** Part ids as the manifest labels them; an id the release no longer offers stands for itself. */
   function partLabels(offer: ModOffer, ids: readonly string[]): string[] {
-    const options = (offer.choices?.groups ?? []).flatMap((group) => group.options);
-    return ids.map((id) => options.find((part) => part.id === id)?.label ?? id);
+    return ids.map((id) => partNamed(offer, id)?.label ?? id);
   }
 
   /** An input id as the manifest labels it, for a plan naming the folders it was pointed at. */
@@ -716,20 +720,21 @@
   {/if}
 {/snippet}
 
-<!-- Software the mod or a part needs and ZAX does not install. The link is asked for by its place in the
-     manifest, as a mod's pages are, so nothing here hands the opener an address. -->
-{#snippet softwareNeeds(offer: ModOffer, part: string | null, needs: readonly SoftwareNeed[])}
-  {#each needs as need, at (at)}
+<!-- A part's help, where a mod states what it needs that ZAX does not install, with its https addresses as
+     links. A link is asked for by its place in the help, as a mod's pages are, so nothing here hands the opener
+     an address. -->
+{#snippet partHelp(offer: ModOffer, part: ModPart | undefined)}
+  {#if part?.help}
     <span class="note"
-      >Needs {need.name}{#if need.link}:
-        <button
-          class="link"
-          disabled={store.busy !== null}
-          title={store.busyReason}
-          onclick={() => void store.open({ what: "software", id: offer.id, part, at })}>{need.link}</button
-        >{/if}</span
+      >{#each helpSpans(part.help) as span, index (index)}{#if "link" in span}<button
+            class="link"
+            disabled={store.busy !== null}
+            title={store.busyReason}
+            onclick={() => void store.open({ what: "help", id: offer.id, part: part.id, at: span.at })}
+            >{span.link}</button
+          >{:else}{span.text}{/if}{/each}</span
     >
-  {/each}
+  {/if}
 {/snippet}
 
 <!-- Before anything is downloaded: the parts to choose, when the choice cannot be carried over from the record,
@@ -750,15 +755,12 @@
         {@const one = shown(id)}
         <p class="plan-lead">
           <span class="part-name">{partLabels(held.offer, [id])[0]}</span>
+          {@render partHelp(held.offer, partNamed(held.offer, id))}
           {#if one?.size != null}<span class="note">{megabytes(one.size)}</span>{/if}
-          {@render softwareNeeds(held.offer, id, one?.software ?? [])}
         </p>
       {/each}
     {/if}
     {#if preview}
-      {#if preview.software.length > 0}
-        <p class="plan-lead">{@render softwareNeeds(held.offer, null, preview.software)}</p>
-      {/if}
       {@render settingChanges(preview.settings)}
       {#if preview.download !== null && preview.download > 0}
         <p class="plan-lead">Download: {megabytes(preview.download)}</p>
@@ -804,11 +806,10 @@
             />
             <span>
               <span class="part-name">{part.label}</span>
-              {#if part.help}<span class="note">{part.help}</span>{/if}
+              {@render partHelp(offer, part)}
               <!-- Named rather than merely greyed: what to tick to make it available is the whole answer. -->
               {#if waits !== null}<span class="note">Needs {waits}.</span>{/if}
               {#if one?.size != null}<span class="note">{megabytes(one.size)}</span>{/if}
-              {@render softwareNeeds(offer, part.id, one?.software ?? [])}
             </span>
           </label>
         {/each}

@@ -138,16 +138,6 @@ pub struct SettingNeed {
     pub values: Vec<String>,
 }
 
-/// Something outside ZAX the mod, or one of its parts, does not work without - a decoder, a runtime.
-/// Shown before the download with its link; ZAX neither checks for it nor installs it.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
-#[ts(export, export_to = "../../../packages/ui/src/lib/bindings/")]
-pub struct SoftwareNeed {
-    pub name: String,
-    /// Where to get it, `https` only.
-    pub link: Option<String>,
-}
-
 /// One choice inside a group.
 ///
 /// A part names its own release asset, because that is what every real case is - four zips, four
@@ -173,11 +163,6 @@ pub struct ModPart {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(skip)]
     pub needs_settings: Vec<SettingNeed>,
-    /// Software this part does not work without, beside the mod's own. Not typed for the interface:
-    /// the preview before the download lists it.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[ts(skip)]
-    pub needs_software: Vec<SoftwareNeed>,
 }
 
 /// How many of a group's options may be taken.
@@ -326,9 +311,6 @@ pub struct ModManifest {
     /// Settings the mod does not work without, whichever parts are chosen.
     #[cfg_attr(test, serde(skip_serializing_if = "Vec::is_empty"))]
     pub needs_settings: Vec<SettingNeed>,
-    /// Software the mod does not work without, whichever parts are chosen.
-    #[cfg_attr(test, serde(skip_serializing_if = "Vec::is_empty"))]
-    pub needs_software: Vec<SoftwareNeed>,
     /// What the mod puts in the mods folder, spelled as the loader names it.
     pub entries: Option<Vec<String>>,
     pub parts: Option<Vec<ModPartGroup>>,
@@ -358,6 +340,25 @@ pub fn part_options(manifest: &ModManifest) -> Vec<&ModPart> {
         .iter()
         .flat_map(|group| &group.options)
         .collect()
+}
+
+/// The `https` addresses in a part's free-text `help`, in order: the interface draws each as a link and asks
+/// for it by position, so what is opened is read here rather than handed over. `packages/ui/src/lib/help.ts`
+/// splits by the same rule, and `fixtures/help-links.json` holds both to it.
+#[must_use]
+pub fn help_links(help: &str) -> Vec<&str> {
+    help.split_ascii_whitespace()
+        .filter_map(help_link)
+        .collect()
+}
+
+/// A word's address: from its `https://` on, less the punctuation a sentence puts after it.
+fn help_link(word: &str) -> Option<&str> {
+    const TRAILING: &[char] = &['.', ',', ';', ':', '!', '?', ')', ']', '}', '>', '"', '\''];
+    let link = word
+        .get(word.find("https://")?..)?
+        .trim_end_matches(TRAILING);
+    (link.len() > "https://".len()).then_some(link)
 }
 
 // --- shapes ---------------------------------------------------------------------------------
@@ -1137,35 +1138,6 @@ fn parse_setting_needs(
     Ok(out)
 }
 
-/// `needs.software`, on the mod or on a part: what it does not work without that ZAX does not provide.
-fn parse_software_needs(
-    value: Option<&Yaml>,
-    where_at: &str,
-    strictness: Strictness,
-) -> Parsed<Vec<SoftwareNeed>> {
-    let listed = items(value, where_at)?;
-    if listed.is_empty() {
-        return refuse(format!("{where_at} is empty, so it needs nothing"));
-    }
-    let mut out = Vec::new();
-    for (at, raw) in listed.iter().enumerate() {
-        let entry_at = format!("{where_at} entry {}", at + 1);
-        let fields = record(Some(raw), &entry_at, &["name", "link"], strictness)?;
-        out.push(SoftwareNeed {
-            name: text(
-                fields.get("name").copied(),
-                &format!("{entry_at}'s name"),
-                SHORT_TEXT,
-            )?,
-            link: match fields.get("link") {
-                None => None,
-                Some(held) => Some(link(Some(held), &format!("{entry_at}'s link"))?),
-            },
-        });
-    }
-    Ok(out)
-}
-
 const PART_GROUP_FIELDS: &[&str] = &["id", "label", "pick"];
 const PART_FIELDS: &[&str] = &[
     "id",
@@ -1176,7 +1148,6 @@ const PART_FIELDS: &[&str] = &[
     "entries",
     "needs",
     "needs.settings",
-    "needs.software",
 ];
 
 fn parse_part(
@@ -1225,14 +1196,6 @@ fn parse_part(
             Some(held) => parse_setting_needs(
                 Some(held),
                 &format!("{where_at}'s \"needs.settings\""),
-                strictness,
-            )?,
-        },
-        needs_software: match fields.get("needs.software") {
-            None => Vec::new(),
-            Some(held) => parse_software_needs(
-                Some(held),
-                &format!("{where_at}'s \"needs.software\""),
                 strictness,
             )?,
         },
@@ -1585,7 +1548,6 @@ const MANIFEST_FIELDS: &[&str] = &[
     "needs.game",
     "needs.sfall",
     "needs.settings",
-    "needs.software",
     "entries",
     "order.overrides",
     "order.overridden-by",
@@ -1998,10 +1960,6 @@ fn read_manifest(
         None => Vec::new(),
         Some(held) => parse_setting_needs(Some(held), "\"needs.settings\"", strictness)?,
     };
-    let needs_software = match fields.get("needs.software") {
-        None => Vec::new(),
-        Some(held) => parse_software_needs(Some(held), "\"needs.software\"", strictness)?,
-    };
 
     // Declared together or not at all.
     if fields.contains_key("part-groups") != fields.contains_key("parts") {
@@ -2110,7 +2068,6 @@ fn read_manifest(
         extract_dat,
         requires_sfall,
         needs_settings,
-        needs_software,
         entries: match fields.get("entries") {
             None => None,
             Some(held) => Some(parse_entries(Some(held), "\"entries\"")?),
@@ -2811,13 +2768,6 @@ mod tests {
             .contains("ZAX does not allow"),
             "a managed setting holds ZAX's value"
         );
-        assert!(refusal(&minimal("needs.software: []\n")).contains("needs nothing"));
-        assert!(
-            refusal(&minimal(
-                "needs.software:\n  - { name: A decoder, link: \"http://example.com\" }\n"
-            ))
-            .contains("not an https address")
-        );
     }
 
     #[test]
@@ -3025,6 +2975,22 @@ mod corpus {
         }
         // A moved corpus reads as nothing to compare, which the loop above would pass.
         assert_eq!(read, 9);
+    }
+
+    #[test]
+    fn help_links_follow_the_cases_the_interface_is_held_to() {
+        #[derive(serde::Deserialize)]
+        struct Case {
+            help: String,
+            links: Vec<String>,
+        }
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/help-links.json");
+        let cases: Vec<Case> =
+            serde_json::from_slice(&std::fs::read(path).expect("the cases")).expect("cases");
+        assert!(!cases.is_empty());
+        for case in cases {
+            assert_eq!(help_links(&case.help), case.links, "{:?}", case.help);
+        }
     }
 
     #[test]
