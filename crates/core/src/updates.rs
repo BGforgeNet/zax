@@ -19,15 +19,14 @@ pub struct ZaxRelease {
 
 /// What a release asset is named for one host.
 ///
-/// The endings `.github/scripts/package.sh` names each platform's preferred single-file build with.
-/// The release also carries an SBOM that no machine can run, so the extension alone is not enough.
-fn asset_suffix(os: OperatingSystem) -> String {
-    let (name, extension) = match os {
-        OperatingSystem::Windows => ("win", "exe"),
-        OperatingSystem::Linux => ("linux", "appimage"),
-        OperatingSystem::MacOs => ("mac", "zip"),
-    };
-    format!("-{name}.{extension}")
+/// The endings `.github/scripts/package.sh` names each platform's preferred single-file build with, in
+/// lower case. A `.zip` says nothing about the system, so the macOS one keeps its `-mac`.
+const fn asset_suffix(os: OperatingSystem) -> &'static str {
+    match os {
+        OperatingSystem::Windows => ".exe",
+        OperatingSystem::Linux => ".appimage",
+        OperatingSystem::MacOs => "-mac.zip",
+    }
 }
 
 /// The address if it is one this may be opened with, and `None` otherwise.
@@ -72,7 +71,7 @@ pub fn latest_zax(platform: &dyn Platform) -> Result<ZaxRelease> {
             asset
                 .get("name")
                 .and_then(Value::as_str)
-                .is_some_and(|name| name.to_lowercase().ends_with(&suffix))
+                .is_some_and(|name| name.to_lowercase().ends_with(suffix))
         })
         .and_then(|asset| asset.get("browser_download_url"))
         .and_then(Value::as_str)
@@ -144,8 +143,8 @@ mod tests {
     #[test]
     fn the_build_for_this_machine_is_picked_out() {
         let assets = [
-            asset("zax-linux.AppImage", "https://example/zax-linux.AppImage"),
-            asset("zax-win.exe", "https://example/zax-win.exe"),
+            asset("zax.AppImage", "https://example/zax.AppImage"),
+            asset("zax.exe", "https://example/zax.exe"),
             asset("zax.sbom.json", "https://example/sbom"),
         ]
         .join(",");
@@ -154,7 +153,7 @@ mod tests {
         let platform = MemoryPlatform::new(options);
         assert_eq!(
             latest_zax(&platform).expect("fetch").url,
-            "https://example/zax-linux.AppImage"
+            "https://example/zax.AppImage"
         );
     }
 
@@ -162,7 +161,7 @@ mod tests {
     fn the_windows_and_macos_builds_are_told_apart() {
         let assets = [
             asset("zax-mac.zip", "https://example/mac"),
-            asset("zax-win.exe", "https://example/win"),
+            asset("zax.exe", "https://example/win"),
         ]
         .join(",");
         for (os, wanted) in [
@@ -182,7 +181,7 @@ mod tests {
 
     #[test]
     fn a_machine_with_no_build_is_sent_to_the_release_page() {
-        let assets = asset("zax-linux.AppImage", "https://example/linux");
+        let assets = asset("zax.AppImage", "https://example/linux");
         let mut options = feed(&release_json(&assets));
         options.os = Some(OperatingSystem::Windows);
         let platform = MemoryPlatform::new(options);
@@ -195,7 +194,7 @@ mod tests {
     #[test]
     fn an_asset_address_that_is_not_https_is_refused() {
         // What receives this is the system's own opener, which does whatever the scheme says.
-        let assets = asset("zax-linux.appimage", "file:///etc/passwd");
+        let assets = asset("zax.appimage", "file:///etc/passwd");
         let mut options = feed(&release_json(&assets));
         options.os = Some(OperatingSystem::Linux);
         let platform = MemoryPlatform::new(options);
@@ -214,7 +213,7 @@ mod tests {
 
     #[test]
     fn an_asset_name_is_matched_whatever_its_case() {
-        let assets = asset("ZAX-Linux.AppImage", "https://example/linux");
+        let assets = asset("ZAX.APPIMAGE", "https://example/linux");
         let mut options = feed(&release_json(&assets));
         options.os = Some(OperatingSystem::Linux);
         let platform = MemoryPlatform::new(options);

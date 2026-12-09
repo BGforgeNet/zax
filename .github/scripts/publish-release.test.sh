@@ -9,9 +9,9 @@ trap 'rm -rf "${scratch}"' EXIT
 
 make_artifacts() {
   mkdir -p artifacts
-  touch artifacts/ZAX-0.8.0-linux.AppImage
+  touch artifacts/ZAX-0.8.0.AppImage
   touch artifacts/ZAX-0.8.0-linux.tar.gz
-  touch artifacts/ZAX-0.8.0-win.exe
+  touch artifacts/ZAX-0.8.0.exe
   touch artifacts/ZAX-0.8.0-mac.zip
 }
 
@@ -35,13 +35,14 @@ run_case() {
   (
     cd "${directory}"
     make_artifacts
-    GH_CALLS="${directory}/calls" GH_RELEASE_EXISTS="${exists}" GH_RELEASE_DRAFT="${draft}" TAG=v0.8.0 \
+    # C collation fixes the glob's order, which the expected command line spells out.
+    LC_ALL=C GH_CALLS="${directory}/calls" GH_RELEASE_EXISTS="${exists}" GH_RELEASE_DRAFT="${draft}" TAG=v0.8.0 \
       bash "${SCRIPT}"
   )
 }
 
 run_case new false false
-grep -qx 'release create v0.8.0 --draft --title v0.8.0 --generate-notes artifacts/ZAX-0.8.0-linux.AppImage artifacts/ZAX-0.8.0-linux.tar.gz artifacts/ZAX-0.8.0-mac.zip artifacts/ZAX-0.8.0-win.exe' \
+grep -qx 'release create v0.8.0 --draft --title v0.8.0 --generate-notes artifacts/ZAX-0.8.0-linux.tar.gz artifacts/ZAX-0.8.0-mac.zip artifacts/ZAX-0.8.0.AppImage artifacts/ZAX-0.8.0.exe' \
   "${scratch}/new/calls"
 # Published last, once every file is attached: a release made public first would show a partial set.
 grep -qx 'release edit v0.8.0 --draft=false' "${scratch}/new/calls"
