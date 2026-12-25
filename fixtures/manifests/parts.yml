@@ -16,12 +16,12 @@ parts:
   - id: voice-joey
     group: voice
     label: Joey Bracken
-    archive: cassidy_voice_joey_bracken_hq.dat
-    entries: [cassidy_voice_joey_bracken_hq.dat]
+    archive: cassidy_voice_joey_bracken.dat
+    entries: [cassidy_voice_joey_bracken.dat]
     needs: head
-  - id: voice-tom
+  - id: voice-adam
     group: voice
-    label: Tom Regan
-    archive: cassidy_voice_tom_regan_hq.dat
-    entries: [cassidy_voice_tom_regan_hq.dat]
+    label: Adam Dravean
+    archive: cassidy_voice_adam_dravean.dat
+    entries: [cassidy_voice_adam_dravean.dat]
     needs: head

@@ -17,8 +17,8 @@ parts:
     group: voice
     label: Joey Bracken
     help: The voice from the original release.
-    archive: cassidy_voice_joey_bracken_hq.dat
-    entries: [cassidy_voice_joey_bracken_hq.dat]
+    archive: cassidy_voice_joey_bracken.dat
+    entries: [cassidy_voice_joey_bracken.dat]
     needs: head
 ```
 
