@@ -99,6 +99,12 @@ document: |
       default: 0
       label: Fresh merchant stock on each restock
       help: Off, merchants keep every item you ever sold them, on top of their restocks. On, each restock gives them fresh inventory. Quest items are always kept. Can be changed mid-game.
+    main.caverns_reduce_mobs:
+      file: mods/upu.ini
+      kind: bool
+      default: 0
+      label: Fewer mobs in random encounter caverns
+      help: Off, every area of a random encounter cavern gets a group of the same size. On, roughly half of the areas stay empty. Can be changed mid-game.
     ncr.repeatable_brahmin_drive:
       file: mods/upu.ini
       kind: bool
