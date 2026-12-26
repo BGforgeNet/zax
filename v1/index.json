@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "generated": "2026-12-25T11:41:24.185717867Z",
+  "generated": "2026-12-26T11:09:31.272122155Z",
   "orders": {
     "fallout2rpu": [
       "rpu.dat",
@@ -21,7 +21,7 @@
       "rpu_rifle_animations.dat",
       "rpu_wakizashi_animations.dat",
       "cassidy_head.dat",
-      "cassidy_voice_joey_bracken_hq.dat",
+      "cassidy_voice_joey_bracken.dat",
       "rpu_improved_mysterious_stranger.dat",
       "walk_speed_fix_low_fps.dat",
       "goris_fast_derobing_low_fps.dat",
@@ -40,14 +40,14 @@
       "upu_polish.dat",
       "upu_portuguese.dat",
       "upu_russian.dat",
-      "upu_spanish.dat",
       "upu_russian_sound.dat",
+      "upu_spanish.dat",
       "rpu_enhanced_worldmap.dat",
       "rpu_extended_flamer.dat",
       "rpu_rifle_animations.dat",
       "rpu_wakizashi_animations.dat",
       "cassidy_head.dat",
-      "cassidy_voice_joey_bracken_hq.dat",
+      "cassidy_voice_joey_bracken.dat",
       "rpu_improved_mysterious_stranger.dat",
       "walk_speed_fix_low_fps.dat",
       "goris_fast_derobing_low_fps.dat",
@@ -63,7 +63,7 @@
       "rpu_rifle_animations.dat",
       "rpu_wakizashi_animations.dat",
       "cassidy_head.dat",
-      "cassidy_voice_joey_bracken_hq.dat",
+      "cassidy_voice_joey_bracken.dat",
       "rpu_improved_mysterious_stranger.dat",
       "walk_speed_fix_low_fps.dat",
       "goris_fast_derobing_low_fps.dat",
@@ -259,6 +259,30 @@
       ],
       "releases": [
         {
+          "version": "2.3.35",
+          "rank": 2,
+          "published": "2026-12-25T12:55:59Z",
+          "requires": [
+            "base.inno",
+            "base.script"
+          ],
+          "assets": [
+            {
+              "name": "rpu_v2.3.35.zip",
+              "url": "https://github.com/BGforgeNet/Fallout2_Restoration_Project/releases/download/v2.3.35/rpu_v2.3.35.zip",
+              "size": 835629646,
+              "sha256": "070e5e4941c979ade21d4cf57afebb094685e466597a9466b0b59100d81736a1"
+            },
+            {
+              "name": "rpu_v2.3.35.exe",
+              "url": "https://github.com/BGforgeNet/Fallout2_Restoration_Project/releases/download/v2.3.35/rpu_v2.3.35.exe",
+              "size": 977701276,
+              "sha256": "b7b0fb9d1c2a3bfad21f7e940bf33f811e11b1f75165ef0c888b9cbf5f4a393a"
+            }
+          ],
+          "manifest": "---\nspec: 1\nid: rpu23\nname: Restoration Project Updated 2.3\ngame: fallout2\ntype: base\nbecomes: fallout2rpu\ninstaller.windows.built-with: inno\ninstaller.other.run: rpu-install.sh\nsettings:\n  main.marcus_armor:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Mutant armor for Marcus\n  main.dogmeat_armor:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Kevlar armor for Dogmeat\n  main.smoking:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Smoking animation\n    help: \"The player character's smoking animation.\"\n  main.lenny_new_look:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: New look for Lenny\n    help: Gives Lenny a different ghoul sprite.\n  main.vault_boxer:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Vault boxer in the ring\n    help: Use the unique vault boxer model when fighting in the ring.\n  main.goris_derobing_speed:\n    file: mods/upu.ini\n    kind: int\n    min: 16\n    max: 100\n    unit: fps\n    sentinels:\n      0: \"Off\"\n    default: 50\n    label: Goris de-robing speed\n    help: How fast Goris takes off his robe. The original game plays it at 16. No effect if the alternative low FPS Goris de-robing is installed.\n  main.critters_walk_faster:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Faster walking for slow critters\n    help: \"Robots, various guards and a few other critters walk much slower than everyone else; this speeds them up a little. Cosmetic only. No effect if the alternative low FPS walk speed fix is installed.\"\n  main.wipe_inventory:\n    file: mods/upu.ini\n    kind: bool\n    default: 0\n    label: Fresh merchant stock on each restock\n    help: \"Off, merchants keep every item you ever sold them, on top of their restocks. On, each restock gives them fresh inventory. Quest items are always kept. Can be changed mid-game.\"\n  main.caverns_reduce_mobs:\n    file: mods/upu.ini\n    kind: bool\n    default: 0\n    label: Fewer mobs in random encounter caverns\n    help: \"Off, every area of a random encounter cavern gets a group of the same size. On, roughly half of the areas stay empty. Can be changed mid-game.\"\n  ncr.repeatable_brahmin_drive:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Repeatable NCR brahmin drive\n    help: \"The NCR to Redding brahmin drive can be done again, as Duppo says. The drives end if Hal dies.\"\nversion: 2.3.35\narchive: rpu_v2.3.35.zip\ninstaller.windows.asset: rpu_v2.3.35.exe\ninstaller.other.asset: rpu_v2.3.35.zip\n"
+        },
+        {
           "version": "2.3.34",
           "rank": 1,
           "published": "2025-10-18T04:23:21Z",
@@ -280,7 +304,7 @@
               "sha256": "12e18ba15f409a10d4b5b7a6491ce9ee22485395aa6d15e36a390c99e67b8956"
             }
           ],
-          "manifest": "---\nspec: 1\nid: rpu23\nname: Restoration Project Updated 2.3\ngame: fallout2\ntype: base\nbecomes: fallout2rpu\ninstaller.windows.built-with: inno\ninstaller.other.run: rpu-install.sh\nsettings:\n  main.marcus_armor:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Mutant armor for Marcus\n  main.dogmeat_armor:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Kevlar armor for Dogmeat\n  main.smoking:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Smoking animation\n    help: \"The player character's smoking animation.\"\n  main.lenny_new_look:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: New look for Lenny\n    help: Gives Lenny a different ghoul sprite.\n  main.vault_boxer:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Vault boxer in the ring\n    help: Use the unique vault boxer model when fighting in the ring.\n  main.goris_derobing_speed:\n    file: mods/upu.ini\n    kind: int\n    min: 16\n    max: 100\n    unit: fps\n    sentinels:\n      0: \"Off\"\n    default: 50\n    label: Goris de-robing speed\n    help: How fast Goris takes off his robe. The original game plays it at 16. No effect if the alternative low FPS Goris de-robing is installed.\n  main.critters_walk_faster:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Faster walking for slow critters\n    help: \"Robots, various guards and a few other critters walk much slower than everyone else; this speeds them up a little. Cosmetic only. No effect if the alternative low FPS walk speed fix is installed.\"\n  main.wipe_inventory:\n    file: mods/upu.ini\n    kind: bool\n    default: 0\n    label: Fresh merchant stock on each restock\n    help: \"Off, merchants keep every item you ever sold them, on top of their restocks. On, each restock gives them fresh inventory. Quest items are always kept. Can be changed mid-game.\"\n  ncr.repeatable_brahmin_drive:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Repeatable NCR brahmin drive\n    help: \"The NCR to Redding brahmin drive can be done again, as Duppo says. The drives end if Hal dies.\"\nversion: 2.3.34\narchive: rpu_v2.3.34.zip\ninstaller.windows.asset: rpu_v2.3.34.exe\ninstaller.other.asset: rpu_v2.3.34.zip\n"
+          "manifest": "---\nspec: 1\nid: rpu23\nname: Restoration Project Updated 2.3\ngame: fallout2\ntype: base\nbecomes: fallout2rpu\ninstaller.windows.built-with: inno\ninstaller.other.run: rpu-install.sh\nsettings:\n  main.marcus_armor:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Mutant armor for Marcus\n  main.dogmeat_armor:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Kevlar armor for Dogmeat\n  main.smoking:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Smoking animation\n    help: \"The player character's smoking animation.\"\n  main.lenny_new_look:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: New look for Lenny\n    help: Gives Lenny a different ghoul sprite.\n  main.vault_boxer:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Vault boxer in the ring\n    help: Use the unique vault boxer model when fighting in the ring.\n  main.goris_derobing_speed:\n    file: mods/upu.ini\n    kind: int\n    min: 16\n    max: 100\n    unit: fps\n    sentinels:\n      0: \"Off\"\n    default: 50\n    label: Goris de-robing speed\n    help: How fast Goris takes off his robe. The original game plays it at 16. No effect if the alternative low FPS Goris de-robing is installed.\n  main.critters_walk_faster:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Faster walking for slow critters\n    help: \"Robots, various guards and a few other critters walk much slower than everyone else; this speeds them up a little. Cosmetic only. No effect if the alternative low FPS walk speed fix is installed.\"\n  main.wipe_inventory:\n    file: mods/upu.ini\n    kind: bool\n    default: 0\n    label: Fresh merchant stock on each restock\n    help: \"Off, merchants keep every item you ever sold them, on top of their restocks. On, each restock gives them fresh inventory. Quest items are always kept. Can be changed mid-game.\"\n  main.caverns_reduce_mobs:\n    file: mods/upu.ini\n    kind: bool\n    default: 0\n    label: Fewer mobs in random encounter caverns\n    help: \"Off, every area of a random encounter cavern gets a group of the same size. On, roughly half of the areas stay empty. Can be changed mid-game.\"\n  ncr.repeatable_brahmin_drive:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Repeatable NCR brahmin drive\n    help: \"The NCR to Redding brahmin drive can be done again, as Duppo says. The drives end if Hal dies.\"\nversion: 2.3.34\narchive: rpu_v2.3.34.zip\ninstaller.windows.asset: rpu_v2.3.34.exe\ninstaller.other.asset: rpu_v2.3.34.zip\n"
         }
       ]
     },
@@ -296,6 +320,30 @@
         "line"
       ],
       "releases": [
+        {
+          "version": "2.4.35",
+          "rank": 2,
+          "published": "2026-12-25T12:57:07Z",
+          "requires": [
+            "base.inno",
+            "base.script"
+          ],
+          "assets": [
+            {
+              "name": "rpu_v2.4.35.zip",
+              "url": "https://github.com/BGforgeNet/Fallout2_Restoration_Project/releases/download/v2.4.35/rpu_v2.4.35.zip",
+              "size": 835505482,
+              "sha256": "6dd7ce01dc02f533f2c178312a0f32cbfd59b60630c2f29b5d4d13d445b72bf8"
+            },
+            {
+              "name": "rpu_v2.4.35.exe",
+              "url": "https://github.com/BGforgeNet/Fallout2_Restoration_Project/releases/download/v2.4.35/rpu_v2.4.35.exe",
+              "size": 977491964,
+              "sha256": "05980ec5f6329bc9029c206fbd024ea5de20b033c479611bb872ab454b305286"
+            }
+          ],
+          "manifest": "---\nspec: 1\nid: rpu24\nname: Restoration Project Updated 2.4\ngame: fallout2\ntype: base\nbecomes: fallout2rpu\ninstaller.windows.built-with: inno\ninstaller.other.run: rpu-install.sh\nsettings:\n  main.marcus_armor:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Mutant armor for Marcus\n  main.dogmeat_armor:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Kevlar armor for Dogmeat\n  main.smoking:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Smoking animation\n    help: \"The player character's smoking animation.\"\n  main.lenny_new_look:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: New look for Lenny\n    help: Gives Lenny a different ghoul sprite.\n  main.vault_boxer:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Vault boxer in the ring\n    help: Use the unique vault boxer model when fighting in the ring.\n  main.goris_derobing_speed:\n    file: mods/upu.ini\n    kind: int\n    min: 16\n    max: 100\n    unit: fps\n    sentinels:\n      0: \"Off\"\n    default: 50\n    label: Goris de-robing speed\n    help: How fast Goris takes off his robe. The original game plays it at 16. No effect if the alternative low FPS Goris de-robing is installed.\n  main.critters_walk_faster:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Faster walking for slow critters\n    help: \"Robots, various guards and a few other critters walk much slower than everyone else; this speeds them up a little. Cosmetic only. No effect if the alternative low FPS walk speed fix is installed.\"\n  main.wipe_inventory:\n    file: mods/upu.ini\n    kind: bool\n    default: 0\n    label: Fresh merchant stock on each restock\n    help: \"Off, merchants keep every item you ever sold them, on top of their restocks. On, each restock gives them fresh inventory. Quest items are always kept. Can be changed mid-game.\"\n  main.caverns_reduce_mobs:\n    file: mods/upu.ini\n    kind: bool\n    default: 0\n    label: Fewer mobs in random encounter caverns\n    help: \"Off, every area of a random encounter cavern gets a group of the same size. On, roughly half of the areas stay empty. Can be changed mid-game.\"\n  ncr.repeatable_brahmin_drive:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Repeatable NCR brahmin drive\n    help: \"The NCR to Redding brahmin drive can be done again, as Duppo says. The drives end if Hal dies.\"\nversion: 2.4.35\narchive: rpu_v2.4.35.zip\ninstaller.windows.asset: rpu_v2.4.35.exe\ninstaller.other.asset: rpu_v2.4.35.zip\n"
+        },
         {
           "version": "2.4.34",
           "rank": 1,
@@ -318,7 +366,7 @@
               "sha256": "226b2252840a9230bb4ced1550becb2bd69d3580c15ee5c2148d5dc0a750f898"
             }
           ],
-          "manifest": "---\nspec: 1\nid: rpu24\nname: Restoration Project Updated 2.4\ngame: fallout2\ntype: base\nbecomes: fallout2rpu\ninstaller.windows.built-with: inno\ninstaller.other.run: rpu-install.sh\nsettings:\n  main.marcus_armor:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Mutant armor for Marcus\n  main.dogmeat_armor:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Kevlar armor for Dogmeat\n  main.smoking:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Smoking animation\n    help: \"The player character's smoking animation.\"\n  main.lenny_new_look:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: New look for Lenny\n    help: Gives Lenny a different ghoul sprite.\n  main.vault_boxer:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Vault boxer in the ring\n    help: Use the unique vault boxer model when fighting in the ring.\n  main.goris_derobing_speed:\n    file: mods/upu.ini\n    kind: int\n    min: 16\n    max: 100\n    unit: fps\n    sentinels:\n      0: \"Off\"\n    default: 50\n    label: Goris de-robing speed\n    help: How fast Goris takes off his robe. The original game plays it at 16. No effect if the alternative low FPS Goris de-robing is installed.\n  main.critters_walk_faster:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Faster walking for slow critters\n    help: \"Robots, various guards and a few other critters walk much slower than everyone else; this speeds them up a little. Cosmetic only. No effect if the alternative low FPS walk speed fix is installed.\"\n  main.wipe_inventory:\n    file: mods/upu.ini\n    kind: bool\n    default: 0\n    label: Fresh merchant stock on each restock\n    help: \"Off, merchants keep every item you ever sold them, on top of their restocks. On, each restock gives them fresh inventory. Quest items are always kept. Can be changed mid-game.\"\n  ncr.repeatable_brahmin_drive:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Repeatable NCR brahmin drive\n    help: \"The NCR to Redding brahmin drive can be done again, as Duppo says. The drives end if Hal dies.\"\nversion: 2.4.34\narchive: rpu_v2.4.34.zip\ninstaller.windows.asset: rpu_v2.4.34.exe\ninstaller.other.asset: rpu_v2.4.34.zip\n"
+          "manifest": "---\nspec: 1\nid: rpu24\nname: Restoration Project Updated 2.4\ngame: fallout2\ntype: base\nbecomes: fallout2rpu\ninstaller.windows.built-with: inno\ninstaller.other.run: rpu-install.sh\nsettings:\n  main.marcus_armor:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Mutant armor for Marcus\n  main.dogmeat_armor:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Kevlar armor for Dogmeat\n  main.smoking:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Smoking animation\n    help: \"The player character's smoking animation.\"\n  main.lenny_new_look:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: New look for Lenny\n    help: Gives Lenny a different ghoul sprite.\n  main.vault_boxer:\n    file: mods/rpu.ini\n    kind: bool\n    default: 1\n    label: Vault boxer in the ring\n    help: Use the unique vault boxer model when fighting in the ring.\n  main.goris_derobing_speed:\n    file: mods/upu.ini\n    kind: int\n    min: 16\n    max: 100\n    unit: fps\n    sentinels:\n      0: \"Off\"\n    default: 50\n    label: Goris de-robing speed\n    help: How fast Goris takes off his robe. The original game plays it at 16. No effect if the alternative low FPS Goris de-robing is installed.\n  main.critters_walk_faster:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Faster walking for slow critters\n    help: \"Robots, various guards and a few other critters walk much slower than everyone else; this speeds them up a little. Cosmetic only. No effect if the alternative low FPS walk speed fix is installed.\"\n  main.wipe_inventory:\n    file: mods/upu.ini\n    kind: bool\n    default: 0\n    label: Fresh merchant stock on each restock\n    help: \"Off, merchants keep every item you ever sold them, on top of their restocks. On, each restock gives them fresh inventory. Quest items are always kept. Can be changed mid-game.\"\n  main.caverns_reduce_mobs:\n    file: mods/upu.ini\n    kind: bool\n    default: 0\n    label: Fewer mobs in random encounter caverns\n    help: \"Off, every area of a random encounter cavern gets a group of the same size. On, roughly half of the areas stay empty. Can be changed mid-game.\"\n  ncr.repeatable_brahmin_drive:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Repeatable NCR brahmin drive\n    help: \"The NCR to Redding brahmin drive can be done again, as Duppo says. The drives end if Hal dies.\"\nversion: 2.4.34\narchive: rpu_v2.4.34.zip\ninstaller.windows.asset: rpu_v2.4.34.exe\ninstaller.other.asset: rpu_v2.4.34.zip\n"
         }
       ]
     },
@@ -329,6 +377,30 @@
       "line": null,
       "requires": [],
       "releases": [
+        {
+          "version": "35",
+          "rank": 2,
+          "published": "2026-12-25T12:54:58Z",
+          "requires": [
+            "base.inno",
+            "base.script"
+          ],
+          "assets": [
+            {
+              "name": "upu_v35.zip",
+              "url": "https://github.com/BGforgeNet/Fallout2_Unofficial_Patch/releases/download/v35/upu_v35.zip",
+              "size": 59218952,
+              "sha256": "595bc777a46559ff1875c3a6a66841f161d7683c04d5ec96a8b135563aed15ae"
+            },
+            {
+              "name": "upu_v35.exe",
+              "url": "https://github.com/BGforgeNet/Fallout2_Unofficial_Patch/releases/download/v35/upu_v35.exe",
+              "size": 102253603,
+              "sha256": "8321ff8f845feba734e31a973361527918f5c0a68a2ebbb204ca5ee621045456"
+            }
+          ],
+          "manifest": "---\nspec: 1\nid: upu\nname: Unofficial Patch Updated\ngame: fallout2\ntype: base\nbecomes: fallout2upu\ninstaller.windows.built-with: inno\ninstaller.other.run: upu-install.sh\nsettings:\n  main.goris_derobing_speed:\n    file: mods/upu.ini\n    kind: int\n    min: 16\n    max: 100\n    unit: fps\n    sentinels:\n      0: \"Off\"\n    default: 50\n    label: Goris de-robing speed\n    help: How fast Goris takes off his robe. The original game plays it at 16. No effect if the alternative low FPS Goris de-robing is installed.\n  main.critters_walk_faster:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Faster walking for slow critters\n    help: \"Robots, various guards and a few other critters walk much slower than everyone else; this speeds them up a little. Cosmetic only. No effect if the alternative low FPS walk speed fix is installed.\"\n  main.wipe_inventory:\n    file: mods/upu.ini\n    kind: bool\n    default: 0\n    label: Fresh merchant stock on each restock\n    help: \"Off, merchants keep every item you ever sold them, on top of their restocks. On, each restock gives them fresh inventory. Quest items are always kept. Can be changed mid-game.\"\n  main.caverns_reduce_mobs:\n    file: mods/upu.ini\n    kind: bool\n    default: 0\n    label: Fewer mobs in random encounter caverns\n    help: \"Off, every area of a random encounter cavern gets a group of the same size. On, roughly half of the areas stay empty. Can be changed mid-game.\"\n  ncr.repeatable_brahmin_drive:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Repeatable NCR brahmin drive\n    help: \"The NCR to Redding brahmin drive can be done again, as Duppo says. The drives end if Hal dies.\"\nversion: \"35\"\narchive: upu_v35.zip\ninstaller.windows.asset: upu_v35.exe\ninstaller.other.asset: upu_v35.zip\n"
+        },
         {
           "version": "34",
           "rank": 1,
@@ -351,7 +423,7 @@
               "sha256": "7148bdced50055da822de28ac59fc57e682e577020b5f828198d1b664fe51926"
             }
           ],
-          "manifest": "---\nspec: 1\nid: upu\nname: Unofficial Patch Updated\ngame: fallout2\ntype: base\nbecomes: fallout2upu\ninstaller.windows.built-with: inno\ninstaller.other.run: upu-install.sh\nsettings:\n  main.goris_derobing_speed:\n    file: mods/upu.ini\n    kind: int\n    min: 16\n    max: 100\n    unit: fps\n    sentinels:\n      0: \"Off\"\n    default: 50\n    label: Goris de-robing speed\n    help: How fast Goris takes off his robe. The original game plays it at 16. No effect if the alternative low FPS Goris de-robing is installed.\n  main.critters_walk_faster:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Faster walking for slow critters\n    help: \"Robots, various guards and a few other critters walk much slower than everyone else; this speeds them up a little. Cosmetic only. No effect if the alternative low FPS walk speed fix is installed.\"\n  main.wipe_inventory:\n    file: mods/upu.ini\n    kind: bool\n    default: 0\n    label: Fresh merchant stock on each restock\n    help: \"Off, merchants keep every item you ever sold them, on top of their restocks. On, each restock gives them fresh inventory. Quest items are always kept. Can be changed mid-game.\"\n  ncr.repeatable_brahmin_drive:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Repeatable NCR brahmin drive\n    help: \"The NCR to Redding brahmin drive can be done again, as Duppo says. The drives end if Hal dies.\"\nversion: \"34\"\narchive: upu_v34.zip\ninstaller.windows.asset: upu_v34.exe\ninstaller.other.asset: upu_v34.zip\n"
+          "manifest": "---\nspec: 1\nid: upu\nname: Unofficial Patch Updated\ngame: fallout2\ntype: base\nbecomes: fallout2upu\ninstaller.windows.built-with: inno\ninstaller.other.run: upu-install.sh\nsettings:\n  main.goris_derobing_speed:\n    file: mods/upu.ini\n    kind: int\n    min: 16\n    max: 100\n    unit: fps\n    sentinels:\n      0: \"Off\"\n    default: 50\n    label: Goris de-robing speed\n    help: How fast Goris takes off his robe. The original game plays it at 16. No effect if the alternative low FPS Goris de-robing is installed.\n  main.critters_walk_faster:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Faster walking for slow critters\n    help: \"Robots, various guards and a few other critters walk much slower than everyone else; this speeds them up a little. Cosmetic only. No effect if the alternative low FPS walk speed fix is installed.\"\n  main.wipe_inventory:\n    file: mods/upu.ini\n    kind: bool\n    default: 0\n    label: Fresh merchant stock on each restock\n    help: \"Off, merchants keep every item you ever sold them, on top of their restocks. On, each restock gives them fresh inventory. Quest items are always kept. Can be changed mid-game.\"\n  main.caverns_reduce_mobs:\n    file: mods/upu.ini\n    kind: bool\n    default: 0\n    label: Fewer mobs in random encounter caverns\n    help: \"Off, every area of a random encounter cavern gets a group of the same size. On, roughly half of the areas stay empty. Can be changed mid-game.\"\n  ncr.repeatable_brahmin_drive:\n    file: mods/upu.ini\n    kind: bool\n    default: 1\n    label: Repeatable NCR brahmin drive\n    help: \"The NCR to Redding brahmin drive can be done again, as Duppo says. The drives end if Hal dies.\"\nversion: \"34\"\narchive: upu_v34.zip\ninstaller.windows.asset: upu_v34.exe\ninstaller.other.asset: upu_v34.zip\n"
         }
       ]
     }
